@@ -23,6 +23,59 @@ impl Renames {
         )
     }
 
+    /// Only the paths reported by the move engine are authoritative (including
+    /// conflict renames and partial moves). A copy or a recycle never comes here.
+    pub(crate) fn favorite_moves(
+        undo: &crate::shell::Undo,
+        back: bool,
+        cx: &App,
+    ) -> Vec<(PathBuf, PathBuf)> {
+        let crate::shell::Undo::PutBack(items) = undo else {
+            return Vec::new();
+        };
+        let Some(store) = SettingsStore::try_global(cx) else {
+            return Vec::new();
+        };
+        let settings = &store.read(cx).settings;
+        let keys: std::collections::HashSet<_> = settings
+            .favorites
+            .iter()
+            .flatten()
+            .chain(&settings.pinned)
+            .flat_map(|path| path.ancestors().map(arke_core::path::key))
+            .collect();
+        if keys.is_empty() {
+            return Vec::new();
+        }
+        items
+            .iter()
+            .filter_map(|item| {
+                let before = item.parent.join(&item.name);
+                let now = Path::new(&item.now);
+                let from = if back { now } else { &before };
+                if !keys.contains(&arke_core::path::key(from)) {
+                    return None;
+                }
+                Some(if back {
+                    (now.to_owned(), before)
+                } else {
+                    (before, now.to_owned())
+                })
+            })
+            .collect()
+    }
+
+    pub(crate) fn update_favorites(pairs: &[(PathBuf, PathBuf)], cx: &mut App) -> Self {
+        if pairs.is_empty() {
+            return Self(HashMap::new());
+        }
+        let renames = Self::new(pairs.iter().map(|(from, to)| (&**from, &**to)));
+        SettingsStore::global(cx).update(cx, |store, cx| {
+            store.update(|settings| settings.follow_renames(&renames), cx);
+        });
+        renames
+    }
+
     /// Where `path` is now: `Some` when it, or a folder above it, was renamed. A place in an
     /// archive goes along with the archive file.
     pub(crate) fn rebased(&self, path: &Path) -> Option<PathBuf> {
@@ -115,10 +168,7 @@ pub(crate) fn follow_own_renames(pairs: &[(PathBuf, PathBuf)], cx: &mut App) {
     if pairs.is_empty() {
         return;
     }
-    let renames = Renames::new(pairs.iter().map(|(from, to)| (&**from, &**to)));
-    SettingsStore::global(cx).update(cx, |store, cx| {
-        store.update(|settings| settings.follow_renames(&renames), cx);
-    });
+    let renames = Renames::update_favorites(pairs, cx);
     windows_follow(&renames.without_reused_names(), pairs, cx);
 }
 

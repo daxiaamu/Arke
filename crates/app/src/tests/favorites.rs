@@ -1805,3 +1805,31 @@ fn favorites_bar_mixed_drop_from_explorer(cx: &mut TestAppContext) {
     assert!(!current(cx).is_favorite_file(&p("b")));
     assert!(shell.ops().is_empty());
 }
+
+#[gpui::test]
+#[cfg_attr(not(windows), ignore = "Windows paths")]
+fn favorites_bar_follows_a_moved_folder_and_undo(cx: &mut TestAppContext) {
+    let (ws, _, cx) = bar_fixture(cx);
+    let view = ws.update(cx, |ws, _| ws.active_view().clone());
+    change(cx, |s| {
+        s.pinned.push(p("b"));
+        s.rename_favorite(&p("b"), "Bee", "b");
+        s.pin_file(&p("b").join("nested.txt"));
+    });
+    refresh(cx);
+    bar_drag(cx, "name:b", "bar-item-0");
+    for (keys, folder) in [
+        (None, p("a").join("b")),
+        (Some("ctrl-z"), p("b")),
+        (Some("ctrl-y"), p("a").join("b")),
+    ] {
+        if let Some(keys) = keys {
+            cx.simulate_keystrokes(keys);
+        }
+        wait_until(cx, &view, "move or undo", |v| v.running.count() == 0);
+        refresh(cx);
+        let s = current(cx);
+        assert_eq!(s.favorite_name(&folder), Some("Bee"));
+        assert!(s.is_favorite_file(&folder.join("nested.txt")));
+    }
+}

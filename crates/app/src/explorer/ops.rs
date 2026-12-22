@@ -535,7 +535,7 @@ pub(crate) struct OpFollowUp {
     /// A new file of a type from a folder's "New" (#735): what it is given once it is made,
     /// before it is renamed (a template's or the registry's bytes, or the shortcut wizard).
     fill: Option<crate::shell::NewFill>,
-    /// This undoes a rename: what it renames back ([`renames_undone`]).
+    /// Paths restored by undoing a rename, or moved favorites restored by undoing a move.
     renamed_back: Vec<(PathBuf, PathBuf)>,
     /// This undoes the operation with this id in [`UndoHistory`], and its verb.
     undoing: Option<(u64, &'static str)>,
@@ -3594,7 +3594,11 @@ impl Explorer {
             dest: entry.undo.target_dir().map(Path::to_path_buf),
             select,
             redo: entry.redo.clone().map(|op| Box::new((entry.verb, op))),
-            renamed_back: renames_undone(&entry.undo),
+            renamed_back: if matches!(entry.redo, Some(FileOp::Move { .. })) {
+                crate::workspace::Renames::favorite_moves(&entry.undo, true, cx)
+            } else {
+                renames_undone(&entry.undo)
+            },
             undoing: Some((entry.id, entry.verb)),
             undone_in: undone_in(&entry.undo),
             into_new: entry.into_new.clone(),
@@ -4166,7 +4170,14 @@ impl Explorer {
             Some(op) => renamed_paths(op, follow.undo.as_ref(), &result),
             None => renamed_back(follow.renamed_back, &result),
         };
-        if !renamed.is_empty() {
+        if let (Some(FileOp::Move { .. }), Some(undo)) =
+            (follow.op.as_deref(), follow.undo.as_ref())
+        {
+            let moves = crate::workspace::Renames::favorite_moves(undo, false, cx);
+            crate::workspace::Renames::update_favorites(&moves, cx);
+        } else if matches!(follow.redo.as_deref(), Some((_, FileOp::Move { .. }))) {
+            crate::workspace::Renames::update_favorites(&renamed, cx);
+        } else if !renamed.is_empty() {
             // Later: this pane is one of those that may follow.
             cx.defer(move |cx| crate::workspace::follow_own_renames(&renamed, cx));
         }
