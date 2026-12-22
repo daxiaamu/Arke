@@ -23,6 +23,14 @@ struct BarDrag {
     path: PathBuf,
     label: SharedString,
     icon: Icon,
+    image: Option<Arc<gpui::RenderImage>>,
+}
+
+fn bar_image(image: Arc<gpui::RenderImage>) -> gpui::Img {
+    gpui::img(image)
+        .size(theme::icon())
+        .flex_none()
+        .object_fit(gpui::ObjectFit::Contain)
 }
 
 impl Render for BarDrag {
@@ -38,7 +46,10 @@ impl Render for BarDrag {
             .shadow(theme::elev_tooltip())
             .text_color(theme::text())
             .text_size(theme::fs_13())
-            .child(tinted(self.icon, theme::icon(), theme::signal()))
+            .child(match &self.image {
+                Some(image) => bar_image(image.clone()).into_any_element(),
+                None => tinted(self.icon, theme::icon(), theme::signal()),
+            })
             .child(self.label.clone())
     }
 }
@@ -122,6 +133,7 @@ impl Workspace {
         &self,
         ix: usize,
         (path, label, icon): (PathBuf, String, Icon),
+        image: Option<Arc<gpui::RenderImage>>,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let store = SettingsStore::global(cx);
@@ -146,7 +158,11 @@ impl Workspace {
             .text_size(theme::fs_13())
             .text_color(theme::text())
             .when(here, |d| d.bg(theme::signal_wash()))
-            .child(if file {
+            .child(if let Some(image) = &image {
+                bar_image(image.clone())
+                    .debug_selector(move || format!("bar-file-icon-{ix}"))
+                    .into_any_element()
+            } else if file {
                 crate::explorer::path_icon(&path, theme::icon())
             } else {
                 tinted(
@@ -183,6 +199,7 @@ impl Workspace {
             path: path.clone(),
             label: label.clone().into(),
             icon,
+            image,
         };
         let scroll = self.bar_scroll.clone();
         item.cursor_pointer()
@@ -225,7 +242,11 @@ impl Workspace {
             .into_any_element()
     }
 
-    pub(super) fn render_favorites_bar(&self, _: &Window, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn render_favorites_bar(
+        &self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let ws = cx.entity().downgrade();
         let gap = DropPlace::new(Target::FavoritesBar, Self::tab_target(&ws)).on_add(
             move |added, _, cx| {
@@ -234,10 +255,31 @@ impl Workspace {
         );
         let entries = self.named_bar_items(cx);
         let count = entries.len();
+        // A bookmark may point outside the current listing. Request its own icon by path
+        // at the display's physical size, keeping the theme glyph until the loader answers.
+        let media = self.active_view().read(cx).media.clone();
+        let owner = cx.entity_id();
+        let px = crate::media::icon_source_px(f32::from(theme::icon()), window.scale_factor());
+        let images = media.update(cx, |m, cx| {
+            let store = SettingsStore::global(cx);
+            let settings = &store.read(cx).settings;
+            let keys: Vec<_> = entries
+                .iter()
+                .map(|(path, ..)| {
+                    crate::media::MediaKey::favorite_file_icon(path, px)
+                        .filter(|_| settings.is_favorite_file(path) && m.media_allowed(path))
+                })
+                .collect();
+            m.want(owner, keys.iter().flatten().cloned().collect(), cx);
+            keys.into_iter()
+                .map(|key| key.and_then(|k| m.get(&k)))
+                .collect::<Vec<_>>()
+        });
         let items = entries
             .into_iter()
+            .zip(images)
             .enumerate()
-            .map(|(ix, item)| self.bar_item(ix, item, cx))
+            .map(|(ix, (item, image))| self.bar_item(ix, item, image, cx))
             .collect::<Vec<_>>();
         let current = self
             .active_view()

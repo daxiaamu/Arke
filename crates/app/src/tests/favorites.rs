@@ -1678,7 +1678,7 @@ fn bar_fixture(
         r"C:\w",
         vec![dir("a"), dir("b"), file("tool.exe", 1), file("x.txt", 1)],
     );
-    fs.insert_dir(p("a"), vec![]);
+    fs.insert_dir(p("a"), vec![file("editor.EXE", 1), file("game.lnk", 1)]);
     fs.insert_dir(p("b"), vec![]);
     let shell = Arc::new(FakeShell::default());
     let services = Services {
@@ -1709,6 +1709,36 @@ fn bar_drag(cx: &mut VisualTestContext, from: &str, to: &str) {
     cx.run_until_parked();
     cx.simulate_mouse_up(over, MouseButton::Left, Modifiers::none());
     refresh(cx);
+}
+
+#[gpui::test]
+#[cfg_attr(not(windows), ignore = "Windows paths")]
+fn favorites_bar_loads_each_program_icon_outside_the_listing(cx: &mut TestAppContext) {
+    let (_ws, shell, cx) = bar_fixture(cx);
+    change(cx, |s| {
+        s.pin_file(&p("a/editor.EXE"));
+        s.pin_file(&p("a/game.lnk"));
+        s.pin_file(&p("a/missing.exe"));
+    });
+    refresh(cx);
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while ["bar-file-icon-1", "bar-file-icon-2", "bar-file-icon-3"]
+        .iter()
+        .any(|id| cx.debug_bounds(id).is_none())
+    {
+        assert!(
+            Instant::now() < deadline,
+            "the bar should redraw with the loaded icons"
+        );
+        std::thread::sleep(Duration::from_millis(5));
+        cx.run_until_parked();
+    }
+    assert!(drawn(cx, "bar-item-4"));
+    assert!(!drawn(cx, "bar-file-icon-4"));
+    let icons = shell.icons.lock();
+    assert!(icons.contains(&p("a/editor.EXE")));
+    assert!(icons.contains(&p("a/game.lnk")));
+    assert!(!icons.contains(&p("a/missing.exe")));
 }
 
 #[gpui::test]

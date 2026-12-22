@@ -120,6 +120,8 @@ pub(crate) fn thumb_cache() -> &'static ThumbCache {
 pub(crate) enum MediaKind {
     Thumbnail,
     SystemIcon,
+    /// A file pinned by path, without a directory entry. Check its attributes on the icon thread.
+    FavoriteFileIcon,
     /// A video's thumbnail: a frame, from Windows, made in a separate process (`thumb_host.rs`);
     /// for an audio file its cover art, the same way.
     Video,
@@ -844,6 +846,20 @@ impl MediaKey {
             kind: MediaKind::FolderIcon,
             px,
         }
+    }
+
+    pub(crate) fn favorite_file_icon(path: &Path, px: u32) -> Option<Self> {
+        let ext = path.extension()?.to_str()?;
+        ["exe", "lnk", "ico"]
+            .iter()
+            .any(|e| ext.eq_ignore_ascii_case(e))
+            .then(|| Self {
+                path: path.to_owned(),
+                modified: None,
+                size: 0,
+                kind: MediaKind::FavoriteFileIcon,
+                px,
+            })
     }
 
     /// Key for the icon Windows has for `entry`'s type ([`wants_type_icon`]): one per
@@ -1756,6 +1772,11 @@ impl MediaStore {
                 // frame), and brought down to exactly that: drawn from a bigger bitmap the GPU
                 // samples every few source pixels and drops one-pixel lines.
                 let icon = match key.kind {
+                    MediaKind::FavoriteFileIcon => fs
+                        .stat(&key.path)
+                        .ok()
+                        .filter(wants_system_icon)
+                        .and_then(|_| shell.file_icon(&key.path, icon_request_px(key.px))),
                     MediaKind::FolderIcon => {
                         let px = if key.px == 0 {
                             SYSTEM_ICON_SIZE
@@ -1948,7 +1969,10 @@ impl MediaStore {
                 // again).
                 match key.kind {
                     MediaKind::Thumbnail | MediaKind::Preview => self.thumbs.acknowledge(&key),
-                    MediaKind::SystemIcon | MediaKind::FolderIcon | MediaKind::AppBadge => {
+                    MediaKind::SystemIcon
+                    | MediaKind::FavoriteFileIcon
+                    | MediaKind::FolderIcon
+                    | MediaKind::AppBadge => {
                         self.icon_read(&key, cx);
                     }
                     MediaKind::Video => self.videos.acknowledge(&key),
@@ -2053,7 +2077,10 @@ impl MediaStore {
             let icon = |key: &MediaKey| {
                 matches!(
                     key.kind,
-                    MediaKind::SystemIcon | MediaKind::FolderIcon | MediaKind::AppBadge
+                    MediaKind::SystemIcon
+                        | MediaKind::FavoriteFileIcon
+                        | MediaKind::FolderIcon
+                        | MediaKind::AppBadge
                 )
             };
             store.stale_icons = store
@@ -2666,7 +2693,10 @@ impl MediaStore {
             }
             match key.kind {
                 MediaKind::Thumbnail | MediaKind::Preview => thumbs.push(key.clone()),
-                MediaKind::SystemIcon | MediaKind::FolderIcon | MediaKind::AppBadge => {
+                MediaKind::SystemIcon
+                | MediaKind::FavoriteFileIcon
+                | MediaKind::FolderIcon
+                | MediaKind::AppBadge => {
                     icons.push(key.clone());
                 }
                 MediaKind::Video => videos.push(key.clone()),
