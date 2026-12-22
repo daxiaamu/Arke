@@ -1683,7 +1683,7 @@ fn bar_fixture(
     let shell = Arc::new(FakeShell::default());
     let services = Services {
         fs,
-        shell: shell.clone(),
+        shell: Arc::<FakeShell>::clone(&shell),
         remotes: crate::remote_shell::test_remotes(),
     };
     let (ws, cx) = setup_workspace_current_layout(cx, services, PathBuf::from(r"C:\w"));
@@ -1735,7 +1735,7 @@ fn favorites_bar_loads_each_program_icon_outside_the_listing(cx: &mut TestAppCon
     }
     assert!(drawn(cx, "bar-item-4"));
     assert!(!drawn(cx, "bar-file-icon-4"));
-    let icons = shell.icons.lock();
+    let icons = shell.icons.lock().clone();
     assert!(icons.contains(&p("a/editor.EXE")));
     assert!(icons.contains(&p("a/game.lnk")));
     assert!(!icons.contains(&p("a/missing.exe")));

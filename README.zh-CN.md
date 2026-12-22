@@ -4,6 +4,10 @@
 
 ## 收藏栏版
 
+[下载 Windows x64 收藏栏版](https://github.com/daxiaamu/Arke/releases/latest) · [查看自动构建状态](https://github.com/daxiaamu/Arke/actions/workflows/favorites.yml)
+
+安装版请选择文件名以 `-setup.exe` 结尾的安装包。收藏栏版从 `daxiaamu/Arke` 接收签名更新，版本号最后一段是本分支的修订号。每 6 小时检查一次上游稳定版。合并冲突或构建、测试失败时暂停发布，现有安装可以继续使用。安装到 Program Files 的版本更新时可能请求 Windows 管理员授权。
+
 这个分支把收藏栏放在横向标签栏上方。地址栏保留在标签下方，分栏时每个窗格仍有自己的地址栏。保留原有收藏、显示名称及手动选择的标签布局。在「设置 → 侧边栏和主页」中关闭「收藏栏」可恢复侧边栏收藏。下方原项目的下载链接指向上游版本。
 
 | 操作 | 结果 |

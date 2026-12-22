@@ -33,6 +33,33 @@ fn bar_image(image: Arc<gpui::RenderImage>) -> gpui::Img {
         .object_fit(gpui::ObjectFit::Contain)
 }
 
+fn bar_icon(
+    ix: usize,
+    path: &Path,
+    icon: Icon,
+    image: Option<&Arc<gpui::RenderImage>>,
+    file: bool,
+    here: bool,
+) -> AnyElement {
+    if let Some(image) = image {
+        bar_image(Arc::clone(image))
+            .debug_selector(move || format!("bar-file-icon-{ix}"))
+            .into_any_element()
+    } else if file {
+        crate::explorer::path_icon(path, theme::icon())
+    } else {
+        tinted(
+            icon,
+            theme::icon(),
+            if here {
+                theme::signal()
+            } else {
+                theme::text_muted()
+            },
+        )
+    }
+}
+
 impl Render for BarDrag {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         div()
@@ -47,7 +74,7 @@ impl Render for BarDrag {
             .text_color(theme::text())
             .text_size(theme::fs_13())
             .child(match &self.image {
-                Some(image) => bar_image(image.clone()).into_any_element(),
+                Some(image) => bar_image(Arc::clone(image)).into_any_element(),
                 None => tinted(self.icon, theme::icon(), theme::signal()),
             })
             .child(self.label.clone())
@@ -158,23 +185,7 @@ impl Workspace {
             .text_size(theme::fs_13())
             .text_color(theme::text())
             .when(here, |d| d.bg(theme::signal_wash()))
-            .child(if let Some(image) = &image {
-                bar_image(image.clone())
-                    .debug_selector(move || format!("bar-file-icon-{ix}"))
-                    .into_any_element()
-            } else if file {
-                crate::explorer::path_icon(&path, theme::icon())
-            } else {
-                tinted(
-                    icon,
-                    theme::icon(),
-                    if here {
-                        theme::signal()
-                    } else {
-                        theme::text_muted()
-                    },
-                )
-            });
+            .child(bar_icon(ix, &path, icon, image.as_ref(), file, here));
         if let Some(input) = self.sidebar.read(cx).favorite_rename_box(&path) {
             self.bar_scroll.scroll_to_item(ix);
             return item
@@ -242,19 +253,8 @@ impl Workspace {
             .into_any_element()
     }
 
-    pub(super) fn render_favorites_bar(
-        &self,
-        window: &Window,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let ws = cx.entity().downgrade();
-        let gap = DropPlace::new(Target::FavoritesBar, Self::tab_target(&ws)).on_add(
-            move |added, _, cx| {
-                let _ = ws.update(cx, |ws, cx| ws.bar_drop(added, cx));
-            },
-        );
+    fn bar_items(&self, window: &Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let entries = self.named_bar_items(cx);
-        let count = entries.len();
         // A bookmark may point outside the current listing. Request its own icon by path
         // at the display's physical size, keeping the theme glyph until the loader answers.
         let media = self.active_view().read(cx).media.clone();
@@ -275,12 +275,27 @@ impl Workspace {
                 .map(|key| key.and_then(|k| m.get(&k)))
                 .collect::<Vec<_>>()
         });
-        let items = entries
+        entries
             .into_iter()
             .zip(images)
             .enumerate()
             .map(|(ix, (item, image))| self.bar_item(ix, item, image, cx))
-            .collect::<Vec<_>>();
+            .collect::<Vec<_>>()
+    }
+
+    pub(super) fn render_favorites_bar(
+        &self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let ws = cx.entity().downgrade();
+        let gap = DropPlace::new(Target::FavoritesBar, Self::tab_target(&ws)).on_add(
+            move |added, _, cx| {
+                let _ = ws.update(cx, |ws, cx| ws.bar_drop(added, cx));
+            },
+        );
+        let items = self.bar_items(window, cx);
+        let count = items.len();
         let current = self
             .active_view()
             .read(cx)
@@ -369,7 +384,7 @@ impl Workspace {
                     .drop_target(gap)
                     .drag_over::<BarDrag>(|s, _, _, _| s.bg(theme::signal_wash()))
                     .on_drop(cx.listener(move |ws, drag: &BarDrag, _, cx| {
-                        ws.reorder_bar(drag, count, cx)
+                        ws.reorder_bar(drag, count, cx);
                     })),
             )
             .into_any_element()

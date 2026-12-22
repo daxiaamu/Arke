@@ -46,12 +46,19 @@ while read -r name; do
   [[ $n =~ ^[1-9][0-9]*$ ]] || continue
   if (( n >= revision )); then revision=$((n + 1)); fi
 done < <(jq -r '.[].tag_name' <<< "$releases")
-if [[ $sha == "$GITHUB_SHA" && $FORCE != true ]] &&
-   jq -e --arg sha "$sha" --arg prefix "$tag." \
-     'any(.[]; (.draft == false) and (.target_commitish == $sha) and (.tag_name | startswith($prefix)))' \
-     <<< "$releases" >/dev/null; then
-  echo "Already released $sha"
-  exit 0
+# GitHub can return a branch name in target_commitish. Compare the published tag's tree
+# so documentation or workflow-only changes never generate an unnecessary client update.
+if [[ $sha == "$GITHUB_SHA" && $FORCE != true && $revision -gt 1 ]]; then
+  released=$(jq -r --arg prefix "$tag." \
+    '.[] | select(.draft == false) | .tag_name | select(startswith($prefix))' <<< "$releases" | sort -V | tail -1)
+  if [[ -n $released && $released =~ ^v[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    published=$(git rev-parse "refs/tags/$released^{commit}")
+    if git diff --quiet "$published" "$sha" -- . ':(exclude).github/workflows/**' \
+        ':(exclude).github/fork/**' ':(exclude)README*.md' ':(exclude)docs/**'; then
+      echo "Already released $released"
+      exit 0
+    fi
+  fi
 fi
 echo "sha=$sha" >> "$GITHUB_OUTPUT"
 echo "revision=$revision" >> "$GITHUB_OUTPUT"

@@ -79,17 +79,19 @@ jobs:
           shared-key: favorites-${{ matrix.task }}
           workspaces: ${{ matrix.task == 'build' && '. -> target/dist' || '.' }}
       - if: matrix.task == 'test'
-        name: Favorites, drops and signed update tests
-        shell: bash
-        run: |
-          cargo test --locked -p arke-app --lib -- tests::favorites:: drop_policy:: update::tests:: update_sig::tests:: tests::quiet_update:: --test-threads=1
-          cargo test --locked -p arke-app --lib -- tests::thumbnails::a_files_own_icon_fills_its_tile --exact
+        uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39
+        with:
+          tool: cargo-nextest
+      # In particular, each quit/update simulation needs fresh process-wide state.
+      - if: matrix.task == 'test'
+        name: Test the workspace in isolated processes
+        run: cargo nextest run --locked --workspace --profile ci
       - if: matrix.task == 'build'
         uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39
         with:
           tool: cargo-about
       - if: matrix.task == 'build'
-        uses: ./.github/actions/install-inno-setup
+        uses: Koimsurai/Arke/.github/actions/install-inno-setup@a272bf9becaae11a505f73b8811899d1f848b0ef # v0.14.2
       - if: matrix.task == 'build'
         name: Package the Windows x64 binary and installer
         shell: bash

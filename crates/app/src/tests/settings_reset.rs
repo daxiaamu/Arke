@@ -181,6 +181,10 @@ fn reset_all_asks_keeps_the_users_lists_and_can_be_undone(cx: &mut TestAppContex
     let favorites = Some(vec![PathBuf::from(r"C:\r")]);
     let kept = favorites.clone();
     let (_ws, cx) = settings_with(cx, move |s| {
+        // The shared workspace fixture selects the legacy sidebar. Start at the fork defaults.
+        let defaults = Settings::default();
+        s.favorites_bar = defaults.favorites_bar;
+        s.tab_layout = defaults.tab_layout;
         s.show_hidden = true;
         s.sort_by = SortBy::Size;
         s.theme = ThemeMode::Dark;
