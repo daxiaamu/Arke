@@ -41,7 +41,7 @@ impl Explorer {
                 cx,
             );
         });
-        if went == PinPlace::List {
+        if went == PinPlace::List && !SettingsStore::global(cx).read(cx).settings.favorites_bar {
             self.notice.text = Some(t!("sidebar.pinned_to_list").into_owned());
         }
         if matches!(went, PinPlace::List | PinPlace::AsList) {

@@ -41,11 +41,8 @@ impl Workspace {
     /// How tall the rows above the panes (or the page) are: the title row, and the tab strip's
     /// own row under it.
     pub(super) fn top_rows_height(cx: &App) -> gpui::Pixels {
-        if Self::strip_own_row(cx) {
-            theme::h_bar() * 2.
-        } else {
-            theme::h_bar()
-        }
+        let rows = if Self::strip_own_row(cx) { 2. } else { 1. };
+        theme::h_bar() * rows + Self::bar_height(cx)
     }
 
     /// The window buttons at the end of a page's own title row; none with the tabs in the title

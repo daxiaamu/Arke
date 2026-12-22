@@ -153,7 +153,10 @@ impl SectionRuns {
             };
         };
         let s = &store.read(cx).settings;
-        let order = crate::layout::order(crate::layout::Region::Sidebar, s);
+        let mut order = crate::layout::order(crate::layout::Region::Sidebar, s);
+        if s.favorites_bar {
+            order.retain(|item| *item != Item::Favorites);
+        }
         let shown = |item: &Item| !crate::layout::is_hidden(*item, s);
         let tabs_at = if horizontal {
             None
@@ -547,6 +550,7 @@ impl Sidebar {
         ));
         // This PC sets it again where it is drawn.
         self.here_row.set(None);
+        self.fav_here.set(false);
         let items = self.place_rows(
             &runs.above,
             (false, runs.sticky_home),

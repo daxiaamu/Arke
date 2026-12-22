@@ -957,7 +957,7 @@ impl Workspace {
     }
 
     /// The active side shows a page (Home, the Recycle Bin, Settings...) over its folder.
-    fn active_shows_page(&self) -> bool {
+    pub(super) fn active_shows_page(&self) -> bool {
         self.page_icon(self.active_view().entity_id()).is_some()
     }
 

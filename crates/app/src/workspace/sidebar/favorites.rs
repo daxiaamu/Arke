@@ -678,6 +678,16 @@ fn named(
 }
 
 impl Workspace {
+    pub(in crate::workspace) fn named_bar_items(
+        &self,
+        cx: &mut Context<Self>,
+    ) -> Vec<(PathBuf, String, Icon)> {
+        let store = SettingsStore::global(cx);
+        let settings = &store.read(cx).settings;
+        let places = &self.active_view().read(cx).places;
+        named(settings, places, settings.bar_paths(places))
+    }
+
     /// The favorite that shows the folder `path` as `role`, item `ix` of the tiles (`tile`) or of
     /// the list, as a place that takes file drags: into its folder, or, at its thin edges, the
     /// dragged folders join the favorites beside it.
@@ -768,7 +778,9 @@ impl Workspace {
         let settings = &SettingsStore::global(cx).read(cx).settings;
         // The box is drawn in the full sidebar, so it has to show: collapsed, it opens over the
         // content for the rename (Rename in Home's menu, #795).
-        let peek = settings.sidebar_collapsed && !self.sidebar.read(cx).peek.is_open();
+        let peek = !settings.favorites_bar
+            && settings.sidebar_collapsed
+            && !self.sidebar.read(cx).peek.is_open();
         let on_tiles = settings.tiles(&places).iter().any(|p| p == path);
         let default = if on_tiles {
             favorite_default(&settings.place_names, &places, path)

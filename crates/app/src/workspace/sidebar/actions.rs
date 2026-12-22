@@ -225,7 +225,9 @@ impl Workspace {
                 }
                 if went == Some(crate::settings::PinPlace::AsList) {
                     crate::workspace::flash_pin(path);
-                } else if went == Some(crate::settings::PinPlace::List) {
+                } else if went == Some(crate::settings::PinPlace::List)
+                    && !SettingsStore::global(cx).read(cx).settings.favorites_bar
+                {
                     crate::workspace::flash_pin(path);
                     self.active_view().update(cx, |e, cx| {
                         e.notice.text = Some(t!("sidebar.pinned_to_list").into_owned());

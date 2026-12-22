@@ -31,6 +31,7 @@ mod dialogs;
 mod drag_watch;
 mod edit_layout;
 mod events;
+mod favorites_bar;
 mod follow_rename;
 mod fresh;
 mod grain;
@@ -469,6 +470,8 @@ pub(crate) struct Workspace {
     /// The tab being dragged, and the animation and hit testing that reorder the tabs
     /// (`tabdrag.rs` keeps it; the favorites' drag is the sidebar's).
     tab_drag: tabdrag::TabDrag,
+    /// Horizontal overflow of the favorites, separate from the tabs.
+    bar_scroll: gpui::ScrollHandle,
     /// Where the tabs were drawn last, for a tab dropped here from another window.
     tab_layout: Rc<std::cell::RefCell<tabmove::TabLayoutCache>>,
     /// Tabs on top: the strip's scroll and hover (`tabstrip.rs` keeps it).
@@ -730,6 +733,7 @@ impl Workspace {
             touch_hold: crate::touch_hold::TouchHold::default(),
             tab_ghost: None,
             tab_drag: tabdrag::TabDrag::default(),
+            bar_scroll: gpui::ScrollHandle::new(),
             tab_layout: Rc::default(),
             strip: tabstrip::Strip::default(),
             edit: None,

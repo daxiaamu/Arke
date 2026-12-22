@@ -218,9 +218,9 @@ fn downgrade_material(value: &mut serde_json::Value) {
 #[serde(rename_all = "snake_case")]
 pub(crate) enum TabLayout {
     /// Tabs in the sidebar (Arc).
-    #[default]
     Vertical,
     /// Tabs on top (browsers, Windows 11 Explorer).
+    #[default]
     Horizontal,
 }
 
@@ -990,6 +990,8 @@ pub(crate) struct Settings {
     pub(crate) quick_access_seen: Option<Vec<PathBuf>>,
     /// Recycle Bin row at the end of the pinned list.
     pub(crate) recycle_pinned: bool,
+    /// Show favorites above the content, in place of the sidebar section.
+    pub(crate) favorites_bar: bool,
     pub(crate) tab_layout: TabLayout,
     /// Where the tab strip is drawn with the tabs on top (layout edit mode).
     pub(crate) tab_strip_place: TabStripPlace,
@@ -1375,6 +1377,7 @@ impl Default for Settings {
             favorites: None,
             quick_access_seen: None,
             recycle_pinned: true,
+            favorites_bar: true,
             tab_layout: TabLayout::default(),
             tab_strip_place: TabStripPlace::default(),
             one_tab_per_folder: true,
@@ -1648,6 +1651,47 @@ impl Settings {
                 .map(|p| p.path.clone())
                 .take(FAVORITES_MAX)
                 .collect(),
+        }
+    }
+
+    /// The bar reads both legacy sections in order, without rewriting settings on startup.
+    pub(crate) fn bar_paths(&self, places: &[crate::shell::Place]) -> Vec<PathBuf> {
+        let mut paths = self.tiles(places);
+        paths.extend_from_slice(&self.pinned);
+        paths
+    }
+
+    /// Append mixed drops in source order. Use the same key as favorite names so
+    /// dragging a differently cased Windows path won't duplicate the bookmark.
+    pub(crate) fn append_to_bar(
+        &mut self,
+        items: Vec<(PathBuf, bool)>,
+        places: &[crate::shell::Place],
+    ) {
+        let mut known: std::collections::HashSet<_> = self
+            .bar_paths(places)
+            .iter()
+            .map(|path| crate::place_names::key(path))
+            .collect();
+        for (path, folder) in items {
+            if known.insert(crate::place_names::key(&path)) {
+                if !folder {
+                    self.favorite_files.push(path.clone());
+                }
+                self.pinned.push(path);
+            }
+        }
+    }
+
+    /// A single ordered list lets a file move between any two folders. Home still
+    /// displays the first folders, as it does with the compact sidebar list.
+    pub(crate) fn move_on_bar(&mut self, path: &Path, at: usize, places: &[crate::shell::Place]) {
+        let Some(from) = self.bar_paths(places).iter().position(|p| p == path) else {
+            return;
+        };
+        if at != from && at != from + 1 {
+            self.set_favorites_in_list(true, places);
+            self.insert_pin(path, PinSlot::List(at), places);
         }
     }
 
@@ -3575,6 +3619,27 @@ mod tests {
         assert_eq!(s.tiles(&places).len(), FAVORITES_MAX - 2);
     }
 
+    #[test]
+    fn favorites_bar_round_trip_keeps_mixed_order_names_and_kinds() {
+        let a = PathBuf::from("a");
+        let b = PathBuf::from("b");
+        let file = PathBuf::from("tool.exe");
+        let mut s = Settings {
+            favorites: Some(vec![a.clone(), b.clone()]),
+            ..Settings::default()
+        };
+        s.append_to_bar(vec![(file.clone(), false), (b.clone(), true)], &[]);
+        s.rename_favorite(&file, "Editor", "tool.exe");
+        s.move_on_bar(&file, 1, &[]);
+        s.favorites_bar = false;
+        let saved = serde_json::to_vec(&s).unwrap();
+        let loaded: Settings = serde_json::from_slice(&saved).unwrap();
+        assert!(!loaded.favorites_bar);
+        assert_eq!(loaded.bar_paths(&[]), [a, file.clone(), b]);
+        assert!(loaded.is_favorite_file(&file));
+        assert_eq!(loaded.favorite_name(&file), Some("Editor"));
+    }
+
     /// "Show all as list" puts the tiles at the top of the list in their order; a pin then joins
     /// the list instead of making a tile; picked again, the first of the list go back to the
     /// tiles (#924).
@@ -3836,7 +3901,8 @@ mod tests {
         std::fs::write(&path, br#"{"pinned":["D:\\x"]}"#).unwrap();
         let old = load(&path).unwrap();
         assert_eq!(old.pinned, [PathBuf::from(r"D:\x")]);
-        assert_eq!(old.tab_layout, TabLayout::Vertical);
+        assert_eq!(old.tab_layout, TabLayout::Horizontal);
+        assert!(old.favorites_bar);
         assert!(
             old.show_extensions
                 && old.show_thumbnails

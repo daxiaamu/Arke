@@ -1425,8 +1425,14 @@ const EDGE_BAND: f32 = 6.;
 pub(crate) enum Added {
     /// The paths, each with whether it is a folder (when known).
     Shelf(Vec<(PathBuf, bool)>),
+    /// A list knows each item's type. External and shelf paths need a metadata check.
+    Bar(Vec<(PathBuf, bool)>),
+    BarPaths(Vec<PathBuf>),
     /// Where the insertion mark shows.
-    Favorites { folders: Vec<PathBuf>, at: Insert },
+    Favorites {
+        folders: Vec<PathBuf>,
+        at: Insert,
+    },
 }
 
 type AddFn = Rc<dyn Fn(Added, &mut Window, &mut App)>;
@@ -2061,6 +2067,15 @@ fn dropped(
             finish_drop(cx);
             let items = shelf_items(cx);
             add.as_ref()(Added::Shelf(items), window, cx);
+        }
+        (Op::AddFavorite, Some(add)) if target == Target::FavoritesBar => {
+            let items = if drag.source == Source::Files {
+                Added::Bar(shelf_items(cx))
+            } else {
+                Added::BarPaths(Arc::unwrap_or_clone(drag.paths))
+            };
+            finish_drop(cx);
+            add.as_ref()(items, window, cx);
         }
         (Op::AddFavorite, Some(add)) => {
             finish_drop(cx);

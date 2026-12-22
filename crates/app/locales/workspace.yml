@@ -360,6 +360,22 @@ palette.hint_close:
   pl: Zamknij
   uk: Закрити
 # ─── Sidebar：釘選、最愛、右鍵選單
+sidebar.favorites_bar:
+  en: Favorites bar
+  zh-TW: 最愛列
+  zh-CN: 收藏栏
+  de: Favoritenleiste
+  es: Barra de favoritos
+  pt-BR: Barra de favoritos
+  ja: お気に入りバー
+  ru: Панель избранного
+  fr: Barre des favoris
+  ko: 즐겨찾기 모음
+  th: แถบรายการโปรด
+  vi: Thanh mục yêu thích
+  it: Barra dei preferiti
+  pl: Pasek ulubionych
+  uk: Панель вибраного
 sidebar.favorites:
   en: Favorites
   zh-TW: 最愛

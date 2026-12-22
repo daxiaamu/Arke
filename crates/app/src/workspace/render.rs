@@ -496,16 +496,26 @@ impl Workspace {
 }
 
 impl Workspace {
-    /// Horizontal tabs: tabs on the top row like a browser, caption buttons on the far right.
-    /// Tabs on top: the strip under the title row (of the panes, or of the page shown instead).
-    /// None with the tabs in the title bar, where the window's title row has them
-    /// (`title_bar.rs`).
+    /// Shared rows below the window title: favorites, then horizontal tabs.
+    /// Tabs in the title bar and vertical tabs keep their own positions.
     pub(super) fn tab_strip_under_bar(
         &self,
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        Self::strip_own_row(cx).then(|| self.render_tab_strip(false, window, cx))
+        let strip = Self::strip_own_row(cx).then(|| self.render_tab_strip(false, window, cx));
+        if !Self::bar_enabled(cx) {
+            return strip;
+        }
+        Some(
+            div()
+                .flex()
+                .flex_col()
+                .flex_none()
+                .child(self.render_favorites_bar(window, cx))
+                .children(strip)
+                .into_any_element(),
+        )
     }
 
     /// While tabs closed with the mouse keep their widths (#488): watches the window's pointer

@@ -743,7 +743,11 @@ impl Workspace {
         let strip = self.tab_strip_under_bar(window, cx).map(|strip| {
             div()
                 .absolute()
-                .top(theme::h_bar())
+                .top(if Self::tabs_in_title(cx) {
+                    gpui::px(0.)
+                } else {
+                    theme::h_bar()
+                })
                 .left_0()
                 .right_0()
                 .child(strip)
@@ -1215,7 +1219,8 @@ impl SettingsPanel {
     /// workspace draws the strip over it (`Workspace::render_settings_page`), as tall as the
     /// title row.
     fn strip_room(cx: &App) -> Option<gpui::Div> {
-        Workspace::strip_own_row(cx).then(|| div().h(theme::h_bar()).flex_none())
+        let room = Workspace::top_rows_height(cx) - theme::h_bar();
+        (room > gpui::px(0.)).then(|| div().h(room).flex_none())
     }
 
     /// Settings top bar: title, the search box between drag areas, caption buttons. With the tabs

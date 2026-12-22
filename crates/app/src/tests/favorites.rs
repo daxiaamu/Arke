@@ -1669,3 +1669,139 @@ fn a_favorite_name_can_have_a_space(cx: &mut TestAppContext) {
         );
     }
 }
+
+fn bar_fixture(
+    cx: &mut TestAppContext,
+) -> (Entity<Workspace>, Arc<FakeShell>, &mut VisualTestContext) {
+    let fs = FakeFs::new();
+    fs.insert_dir(
+        r"C:\w",
+        vec![dir("a"), dir("b"), file("tool.exe", 1), file("x.txt", 1)],
+    );
+    fs.insert_dir(p("a"), vec![]);
+    fs.insert_dir(p("b"), vec![]);
+    let shell = Arc::new(FakeShell::default());
+    let services = Services {
+        fs,
+        shell: shell.clone(),
+        remotes: crate::remote_shell::test_remotes(),
+    };
+    let (ws, cx) = setup_workspace_current_layout(cx, services, PathBuf::from(r"C:\w"));
+    let view = ws.update(cx, |ws, _| ws.active_view().clone());
+    wait_until(cx, &view, "load", loaded(r"C:\w"));
+    cx.simulate_resize(gpui::size(px(1200.), px(900.)));
+    change(cx, |s| {
+        s.favorites = Some(vec![p("a")]);
+        s.pinned.clear();
+        s.pin_file(&p("tool.exe"));
+    });
+    refresh(cx);
+    (ws, shell, cx)
+}
+
+fn bar_drag(cx: &mut VisualTestContext, from: &str, to: &str) {
+    let start = bounds(cx, from);
+    let end = bounds(cx, to).center();
+    pick_up(cx, start);
+    cx.simulate_mouse_move(end, MouseButton::Left, Modifiers::none());
+    let over = end + point(px(1.), px(0.));
+    cx.simulate_mouse_move(over, MouseButton::Left, Modifiers::none());
+    cx.run_until_parked();
+    cx.simulate_mouse_up(over, MouseButton::Left, Modifiers::none());
+    refresh(cx);
+}
+
+#[gpui::test]
+#[cfg_attr(not(windows), ignore = "Windows paths")]
+fn favorites_bar_layout_and_editing(cx: &mut TestAppContext) {
+    let (ws, shell, cx) = bar_fixture(cx);
+    let bar = bounds(cx, "favorites-bar");
+    assert!(bounds(cx, "title-row").bottom() <= bar.top() + px(1.));
+    assert!(bounds(cx, "tab-strip").bottom() <= bounds(cx, "pane-row").top() + px(1.));
+    assert!(bar.bottom() <= bounds(cx, "tab-strip").top() + px(1.));
+    assert!(!drawn(cx, "tile-slot-0"));
+    assert!(!drawn(cx, "pin-row-0"));
+    assert!(bounds(cx, "bar-gap").size.width > px(50.));
+    bar_drag(cx, "name:x.txt", "bar-gap");
+    bar_drag(cx, "name:b", "bar-gap");
+    bar_drag(cx, "name:x.txt", "bar-gap");
+    assert_eq!(
+        current(cx).bar_paths(&[]),
+        [p("a"), p("tool.exe"), p("x.txt"), p("b")]
+    );
+    assert!(current(cx).is_favorite_file(&p("x.txt")));
+    assert!(!current(cx).is_favorite_file(&p("b")));
+    bar_drag(cx, "bar-item-0", "bar-gap");
+    assert_eq!(
+        current(cx).bar_paths(&[]),
+        [p("tool.exe"), p("x.txt"), p("b"), p("a")]
+    );
+    rename(&ws, cx, &p("tool.exe"), "bar-item-0", "Editor");
+    assert_eq!(current(cx).favorite_name(&p("tool.exe")), Some("Editor"));
+    side_menus::right_click(cx, "bar-item-0");
+    side_menus::pick(cx, &t!("sidebar.remove_favorite"));
+    refresh(cx);
+    assert_eq!(current(cx).bar_paths(&[]), [p("x.txt"), p("b"), p("a")]);
+    assert!(shell.ops().is_empty());
+    assert!(shell.programs_run.lock().is_empty());
+}
+
+#[gpui::test]
+#[cfg_attr(not(windows), ignore = "Windows paths")]
+fn favorites_bar_folder_and_program_drops(cx: &mut TestAppContext) {
+    let (_, shell, cx) = bar_fixture(cx);
+    bar_drag(cx, "name:x.txt", "bar-item-1");
+    wait_shell_in(cx, "first launch", || !shell.programs_run.lock().is_empty());
+    bar_drag(cx, "name:b", "bar-item-1");
+    wait_shell_in(cx, "both launches", || shell.programs_run.lock().len() == 2);
+    assert_eq!(
+        *shell.programs_run.lock(),
+        [
+            (p("tool.exe"), vec![p("x.txt")]),
+            (p("tool.exe"), vec![p("b")])
+        ]
+    );
+    bar_drag(cx, "name:x.txt", "bar-item-0");
+    wait_shell_in(cx, "move to favorite", || !shell.ops().is_empty());
+    assert_eq!(
+        shell.ops()[0],
+        FileOp::Move {
+            sources: vec![p("x.txt")],
+            dest: p("a")
+        }
+    );
+    assert_eq!(current(cx).bar_paths(&[]), [p("a"), p("tool.exe")]);
+}
+
+#[gpui::test]
+#[cfg_attr(not(windows), ignore = "Windows paths")]
+fn favorites_bar_mixed_drop_from_explorer(cx: &mut TestAppContext) {
+    use gpui::{ExternalPaths, FileDropEvent};
+    let (ws, shell, cx) = bar_fixture(cx);
+    let view = ws.update(cx, |ws, _| ws.active_view().clone());
+    let at = bounds(cx, "bar-gap").center();
+    cx.simulate_event(FileDropEvent::Entered {
+        position: at,
+        paths: ExternalPaths(vec![p("x.txt"), p("b"), p("a")].into()),
+    });
+    let position = at + point(px(1.), px(0.));
+    cx.simulate_event(FileDropEvent::Pending { position });
+    cx.run_until_parked();
+    cx.simulate_event(FileDropEvent::Submit { position });
+    wait_until_app(cx, &view, "external favorites", |_, cx| {
+        SettingsStore::try_global(cx)
+            .unwrap()
+            .read(cx)
+            .settings
+            .pinned
+            .len()
+            == 3
+    });
+    assert_eq!(
+        current(cx).bar_paths(&[]),
+        [p("a"), p("tool.exe"), p("x.txt"), p("b")]
+    );
+    assert!(current(cx).is_favorite_file(&p("x.txt")));
+    assert!(!current(cx).is_favorite_file(&p("b")));
+    assert!(shell.ops().is_empty());
+}

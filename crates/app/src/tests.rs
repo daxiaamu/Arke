@@ -2684,6 +2684,26 @@ fn setup_workspace_services(
     services: Services,
     start: PathBuf,
 ) -> (Entity<Workspace>, &mut VisualTestContext) {
+    // The original workspace fixtures exercise the sidebar and vertical tabs.
+    cx.update(|cx| {
+        crate::settings::SettingsStore::global(cx).update(cx, |s, cx| {
+            s.update(
+                |st| {
+                    st.favorites_bar = false;
+                    st.tab_layout = crate::settings::TabLayout::Vertical;
+                },
+                cx,
+            );
+        });
+    });
+    setup_workspace_current_layout(cx, services, start)
+}
+
+fn setup_workspace_current_layout(
+    cx: &mut TestAppContext,
+    services: Services,
+    start: PathBuf,
+) -> (Entity<Workspace>, &mut VisualTestContext) {
     arke_core::fs::mark_ui_thread();
     // The locale is process-wide. Tests run in English, the default, so expected text built
     // with t!() before this call still matches.

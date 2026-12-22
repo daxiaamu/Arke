@@ -126,6 +126,17 @@ pub(super) fn last_tab(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyEleme
     )
 }
 
+pub(super) fn favorites_bar(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
+    card(
+        Icon::Pin,
+        t!("sidebar.favorites_bar"),
+        None,
+        switch("favorites-bar", p.s.favorites_bar, |st| {
+            st.favorites_bar = !st.favorites_bar;
+        }),
+    )
+}
+
 /// Also on the right-click menu of the collapsed sidebar; off by default.
 pub(super) fn sidebar_peek(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
     card(

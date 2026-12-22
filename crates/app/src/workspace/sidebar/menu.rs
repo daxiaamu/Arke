@@ -565,7 +565,11 @@ fn menu_detail(action: &SidebarAction) -> Option<SharedString> {
 
 impl Workspace {
     /// The menu of a favorite in the sidebar, on a tile or in the list.
-    pub(super) fn favorite_menu(&self, path: &Path, cx: &mut Context<Self>) -> Vec<SidebarRow> {
+    pub(in crate::workspace) fn favorite_menu(
+        &self,
+        path: &Path,
+        cx: &mut Context<Self>,
+    ) -> Vec<SidebarRow> {
         self.folder_menu(path, MenuFor::Favorite, cx)
     }
 
@@ -633,7 +637,7 @@ impl Workspace {
         ));
         let on_tiles = settings.tiles(places).iter().any(|p| p == path);
         let in_list = settings.pinned.iter().any(|p| p == path);
-        if on_tiles && favorite {
+        if on_tiles && favorite && !settings.favorites_bar {
             items.push(row(
                 // Home shows the tiles only: there is no list below them there.
                 if at == MenuFor::HomeFavorite {
@@ -646,6 +650,7 @@ impl Workspace {
         // Not from Home's card of one in the list: the others' cards would go, as the list would
         // no longer be all there is.
         } else if in_list
+            && !settings.favorites_bar
             && top
             && at != MenuFor::HomeFavorite
             && settings.tiles(places).len() < FAVORITES_MAX

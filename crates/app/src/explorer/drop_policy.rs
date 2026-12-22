@@ -341,6 +341,8 @@ pub(crate) enum Target {
     /// Where folders are added to the favorites and nothing else: a gap between favorites, the
     /// Favorites heading, the "Add to favorites" slot.
     FavoritesGap,
+    /// Empty space in the horizontal bar accepts files and mixed selections too.
+    FavoritesBar,
     /// A Back button.
     Back,
     /// The path bar's "..." (its collapsed levels).
@@ -778,6 +780,18 @@ fn files(input: &DropInput<'_>) -> DropDecision {
         {
             add_favorite(insert_at(input.zone), input.allowed)
         }
+        Target::FavoritesBar
+            if matches!(
+                input.source,
+                Source::Files | Source::External | Source::Shelf
+            ) && !input.payload.in_temp =>
+        {
+            let mut decision = add_favorite(Insert::Here, input.allowed);
+            if decision.accepts {
+                decision.highlight = Highlight::AddTo;
+            }
+            decision
+        }
         Target::FavoritesGap if can_pin(input) => add_favorite(Insert::Here, input.allowed),
         Target::Folder(role) => into_folder(input, role),
         Target::Program => open_with(input),
@@ -796,7 +810,7 @@ fn files(input: &DropInput<'_>) -> DropDecision {
             refused(Some(Label::NoTarget), countdown)
         }
         Target::Outside => hand_out(input),
-        Target::FavoritesGap | Target::SidebarSpace | Target::Nothing => {
+        Target::FavoritesGap | Target::FavoritesBar | Target::SidebarSpace | Target::Nothing => {
             refused(Some(Label::NoTarget), None)
         }
     }
@@ -1131,6 +1145,7 @@ fn favorite(target: Target) -> DropDecision {
     let op = match target {
         Target::Folder(Role::Favorite | Role::FavoriteZip)
         | Target::FavoritesGap
+        | Target::FavoritesBar
         | Target::RecycleBin => Op::MoveFavorite,
         Target::Outside | Target::Nothing | Target::Folder(Role::ListBackground) => {
             Op::RemoveFavorite
@@ -2054,6 +2069,26 @@ mod tests {
                 "folders on the favorites' gap are added",
                 drag(Files, Target::FavoritesGap).folders(Folders::All),
                 insert(Insert::Here),
+            ),
+            (
+                "files and mixed selections can join the favorites bar",
+                drag(Files, Target::FavoritesBar),
+                takes(Op::AddFavorite, Highlight::AddTo, ADD_FAVORITE),
+            ),
+            (
+                "external paths can join the bar before a folder check",
+                drag(External, Target::FavoritesBar),
+                takes(Op::AddFavorite, Highlight::AddTo, ADD_FAVORITE),
+            ),
+            (
+                "temporary extractions cannot be bookmarked",
+                drag(External, Target::FavoritesBar).in_temp(),
+                refuses(Some(NO_TARGET)),
+            ),
+            (
+                "virtual files have no stable path for a bookmark",
+                drag(Virtual, Target::FavoritesBar),
+                refuses(Some(NO_TARGET)),
             ),
             (
                 "files on the favorites' gap: nothing",
