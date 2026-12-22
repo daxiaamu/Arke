@@ -35,6 +35,8 @@ pub(crate) const AFTER_UPDATE_ARG: &str = "--after-update";
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Version {
     core: (u64, u64, u64),
+    // Fourth Windows version component: a fork revision within one upstream stable release.
+    revision: u16,
     pre: Vec<String>,
 }
 
@@ -53,6 +55,13 @@ impl Version {
         };
         Some(Self {
             core: (a, b, c),
+            revision: parts
+                .next()
+                .transpose()
+                .ok()?
+                .unwrap_or(0)
+                .try_into()
+                .ok()?,
             pre,
         })
     }
@@ -75,29 +84,31 @@ impl PartialOrd for Version {
 
 impl Ord for Version {
     fn cmp(&self, other: &Self) -> Ordering {
-        self.core.cmp(&other.core).then_with(|| {
-            // No pre-release tag ranks higher; otherwise compare segment by segment (numbers
-            // numerically).
-            match (self.pre.is_empty(), other.pre.is_empty()) {
-                (true, true) => Ordering::Equal,
-                (true, false) => Ordering::Greater,
-                (false, true) => Ordering::Less,
-                (false, false) => {
-                    for (a, b) in self.pre.iter().zip(&other.pre) {
-                        let order = match (a.parse::<u64>(), b.parse::<u64>()) {
-                            (Ok(x), Ok(y)) => x.cmp(&y),
-                            (Ok(_), Err(_)) => Ordering::Less,
-                            (Err(_), Ok(_)) => Ordering::Greater,
-                            (Err(_), Err(_)) => a.cmp(b),
-                        };
-                        if order != Ordering::Equal {
-                            return order;
+        (self.core, self.revision)
+            .cmp(&(other.core, other.revision))
+            .then_with(|| {
+                // No pre-release tag ranks higher; otherwise compare segment by segment (numbers
+                // numerically).
+                match (self.pre.is_empty(), other.pre.is_empty()) {
+                    (true, true) => Ordering::Equal,
+                    (true, false) => Ordering::Greater,
+                    (false, true) => Ordering::Less,
+                    (false, false) => {
+                        for (a, b) in self.pre.iter().zip(&other.pre) {
+                            let order = match (a.parse::<u64>(), b.parse::<u64>()) {
+                                (Ok(x), Ok(y)) => x.cmp(&y),
+                                (Ok(_), Err(_)) => Ordering::Less,
+                                (Err(_), Ok(_)) => Ordering::Greater,
+                                (Err(_), Err(_)) => a.cmp(b),
+                            };
+                            if order != Ordering::Equal {
+                                return order;
+                            }
                         }
+                        self.pre.len().cmp(&other.pre.len())
                     }
-                    self.pre.len().cmp(&other.pre.len())
                 }
-            }
-        })
+            })
     }
 }
 
@@ -1944,6 +1955,20 @@ mod tests {
             setup_flags(false),
             ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"]
         );
+    }
+
+    #[test]
+    fn favorites_revision_selects_the_newer_installer() {
+        assert_eq!(v("0.14.2"), v("0.14.2.0"));
+        assert!(v("0.14.2.2") < v("0.14.2.10"));
+        assert!(v("0.14.2.10") < v("0.14.3.1"));
+        let feed = r#"[{"tag_name":"v0.14.2.2","assets":[
+            {"name":"arke-0.14.2.2-setup.exe","browser_download_url":"setup"},
+            {"name":"arke-0.14.2.2.exe","browser_download_url":"exe"}]}]"#;
+        let update = pick_for(feed, Channel::Stable, &v("0.14.2.1"), "-setup.exe").unwrap();
+        assert_eq!(update.exe_url, "setup");
+        assert_eq!(update.sig_url, "setup.minisig");
+        assert!(pick_for(feed, Channel::Stable, &v("0.14.2.2"), "-setup.exe").is_none());
     }
 
     #[test]

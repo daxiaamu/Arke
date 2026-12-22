@@ -501,7 +501,13 @@ fn release_version(channel: &str, args: &[String]) -> Result<String> {
                 "{} unused changesets: run cargo xtask version before a stable release",
                 changes.len()
             );
-            Ok(fmt_triple(current_version()?))
+            let upstream = fmt_triple(current_version()?);
+            if let Some(revision) = value_of(args, "--revision") {
+                let revision = revision.parse::<u16>()?;
+                ensure!(revision > 0, "fork revisions start at 1");
+                return Ok(format!("{upstream}.{revision}"));
+            }
+            Ok(upstream)
         }
         "rc" => {
             let next = fmt_triple(next_version(&changes)?);
@@ -529,7 +535,8 @@ fn release_version(channel: &str, args: &[String]) -> Result<String> {
 fn release_notes(channel: &str, version: &str) -> String {
     if channel == "stable" {
         let changelog = std::fs::read_to_string(root().join("CHANGELOG.md")).unwrap_or_default();
-        let head = format!("## {version}");
+        let base = version.split('.').take(3).collect::<Vec<_>>().join(".");
+        let head = format!("## {base}");
         if let Some(at) = changelog.find(&head) {
             let rest = &changelog[at + head.len()..];
             let end = rest.find("\n## ").unwrap_or(rest.len());
@@ -1593,6 +1600,24 @@ fn curl(args: &[&str]) -> Result<String> {
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
+/// Sign only the x64 fork assets. Publishing is a separate step with no access to this key.
+fn sign_favorites(args: &[String]) -> Result<()> {
+    let version = args.first().context("expected a four-part version")?;
+    ensure!(
+        version.split('.').count() == 4 && version.split('.').all(|n| n.parse::<u16>().is_ok()),
+        "invalid version"
+    );
+    let dist = root().join("dist");
+    let key = signing_key()?;
+    for suffix in [".exe", "-setup.exe", "-notes.md"] {
+        let name = format!("arke-{version}{suffix}");
+        let path = dist.join(&name);
+        sign(&path, &name, version, &key)?;
+        write_sha256(&path)?;
+    }
+    Ok(())
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let rest = args.get(1..).unwrap_or_default();
@@ -1609,6 +1634,7 @@ fn main() -> ExitCode {
         Some("build") => cmd_build(rest).map(|_| ()),
         Some("publish") => cmd_publish(rest),
         Some("sign-check") => cmd_sign_check(),
+        Some("sign-favorites") => sign_favorites(rest),
         Some("gpui-patches") => gpui_patches::run(&root(), rest),
         _ => Err(anyhow!(
             "usage: cargo xtask <change|status|version|release-version|i18n|licenses|build|publish|sign-check|gpui-patches> ..."
