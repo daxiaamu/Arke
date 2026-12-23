@@ -336,13 +336,13 @@ impl Workspace {
         });
         div()
             .flex()
-            .flex_col()
+            .flex_col_reverse()
             .flex_1()
             .min_w_0()
             .h_full()
-            .children(title_row)
-            .children(self.tab_strip_under_bar(window, cx))
             .child(self.render_pane_area(window, cx))
+            .children(self.tab_strip_under_bar(window, cx))
+            .children(title_row)
             .into_any_element()
     }
 

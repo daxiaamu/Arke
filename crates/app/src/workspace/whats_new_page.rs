@@ -1365,9 +1365,7 @@ impl Workspace {
                 .min_w_0()
                 .h_full()
                 .flex()
-                .flex_col()
-                .child(top_bar)
-                .children(self.tab_strip_under_bar(window, cx))
+                .flex_col_reverse()
                 .child(
                     div()
                         .relative()
@@ -1383,6 +1381,8 @@ impl Workspace {
                         .overflow_hidden()
                         .child(page.view.clone()),
                 )
+                .children(self.tab_strip_under_bar(window, cx))
+                .child(top_bar)
                 .into_any_element(),
         )
     }

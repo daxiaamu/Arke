@@ -462,8 +462,10 @@ impl Workspace {
             .flex()
             .flex_1()
             .min_h_0()
-            .child(left)
+            // Paint the paper first, then the tabs that meet its edge.
+            .flex_row_reverse()
             .child(content)
+            .child(left)
             .when(!gone, |d| d.children(self.render_sidebar_edge(cx)))
             .into_any_element()
     }
@@ -604,7 +606,12 @@ impl Workspace {
             // Once the tabs were laid out (the first frame after opening has no places yet).
             if scroll.bounds_for_item(self.active).is_some() {
                 self.strip.revealed.set(Some(reveal));
-                scroll.scroll_to_item(self.active);
+                if self.active == 0 && !in_title {
+                    // Reveal the first tab's outside curve, including the leading padding.
+                    scroll.set_offset(gpui::point(px(0.), px(0.)));
+                } else {
+                    scroll.scroll_to_item(self.active);
+                }
             } else if reveal.1 <= px(0.) {
                 // Not laid out yet: once more next frame (never in a loop).
                 cx.notify();
@@ -635,7 +642,7 @@ impl Workspace {
         } else {
             strip
                 .h(theme::h_bar())
-                .pl(theme::s_8())
+                .pl(theme::s_4())
                 .pr(theme::s_8())
                 .flex_none()
         };
@@ -660,6 +667,11 @@ impl Workspace {
                     .flex()
                     .items_center()
                     .gap(theme::s_4())
+                    .when(!in_title, |d| {
+                        // Include the outer curves of the end tabs in the scroll viewport.
+                        let gap = super::tab_sheet::spacing();
+                        d.h_full().gap(gap).px(gap)
+                    })
                     .min_w_0()
                     // In the title bar, with the strip's width set: what the strip has left.
                     .when(strip_w.is_some(), gpui::Styled::flex_1)

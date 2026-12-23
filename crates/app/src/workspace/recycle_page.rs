@@ -282,9 +282,7 @@ impl Workspace {
                 .min_w_0()
                 .h_full()
                 .flex()
-                .flex_col()
-                .children(top_bar)
-                .children(self.tab_strip_under_bar(window, cx))
+                .flex_col_reverse()
                 .child(
                     // Same paper surface as the file list.
                     div()
@@ -302,6 +300,8 @@ impl Workspace {
                         .children(search_row)
                         .child(div().flex().flex_1().min_h_0().child(page.view.clone())),
                 )
+                .children(self.tab_strip_under_bar(window, cx))
+                .children(top_bar)
                 .into_any_element(),
         )
     }

@@ -151,6 +151,34 @@ fn press(cx: &mut VisualTestContext, at: Point<Pixels>) {
     settle(cx);
 }
 
+#[gpui::test]
+fn the_selected_tab_meets_the_paper_on_top_and_in_the_sidebar(cx: &mut TestAppContext) {
+    let (_ws, cx) = strip_with_tabs(cx, 3, 3, 1200.);
+    let first = bounds(cx, "tab-face-0");
+    let second = bounds(cx, "tab-face-1");
+    assert_eq!(first.bottom(), bounds(cx, "paper").top());
+    assert_eq!(first.top(), second.top());
+    assert_eq!(first.bottom(), second.bottom());
+    press(cx, second.center());
+    assert_eq!(bounds(cx, "tab-face-1").bottom(), bounds(cx, "paper").top());
+    assert_eq!(bounds(cx, "tab-face-0").top(), second.top());
+
+    cx.update(|_, cx| {
+        crate::settings::SettingsStore::global(cx).update(cx, |s, cx| {
+            s.update(
+                |st| st.tab_layout = crate::settings::TabLayout::Vertical,
+                cx,
+            );
+        });
+    });
+    settle(cx);
+    let side = bounds(cx, "tab-face-1");
+    let paper = bounds(cx, "paper");
+    assert!(side.top() >= paper.top());
+    assert_eq!(side.right(), paper.left());
+    assert_eq!(bounds(cx, "tab-face-0").right(), paper.left());
+}
+
 /// #533: twelve tabs in a 1200 px window used to shrink to "Qu…". They now stop at the minimum
 /// width and the strip scrolls, so each title keeps a dozen characters on an inactive tab and
 /// most of that with the close button showing.

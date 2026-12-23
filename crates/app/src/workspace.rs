@@ -60,6 +60,7 @@ mod sidebar_edge;
 pub(crate) mod sidebar_keys;
 mod status_read;
 mod tab_rename;
+mod tab_sheet;
 mod tabdrag;
 mod tabghost;
 mod tabmove;

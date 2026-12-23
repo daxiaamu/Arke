@@ -17,7 +17,7 @@ use crate::components::{IconButton, IconButtonSize};
 use crate::explorer::TakesDrops as _;
 use crate::settings::SettingsStore;
 use crate::theme;
-use crate::workspace::{DraggedTab, TooltipBelowExt as _, Workspace};
+use crate::workspace::{DraggedTab, TooltipBelowExt as _, Workspace, tab_sheet};
 
 /// How far the edges of the stacked tabs show under its card (#318).
 const STACK_EDGES: Pixels = px(8.);
@@ -55,7 +55,7 @@ impl Sidebar {
     pub(super) fn tabs_stacked(&self, below: bool) -> bool {
         let count = self.props.tabs.rows.len();
         let room = self.props.tabs.layout.borrow().list_room();
-        let pitch = theme::h_row_side() + theme::s_2();
+        let pitch = theme::h_row_side() + tab_sheet::spacing();
         let stacked = !below
             && count >= 2
             && room.is_some_and(|room| {
@@ -79,7 +79,7 @@ impl Sidebar {
     /// `TabLayoutCache::list_room` says, the same with the strip or without), so it doesn't
     /// change its own answer.
     pub(super) fn end_strip_least(count: usize, room: Option<Pixels>) -> Pixels {
-        let pitch = theme::h_row_side() + theme::s_2();
+        let pitch = theme::h_row_side() + tab_sheet::spacing();
         match room {
             Some(room) if pitch * count as f32 > room - theme::s_32() => px(0.),
             _ => theme::s_32(),
@@ -326,7 +326,7 @@ impl Workspace {
     pub(super) fn tab_list_min_height(tabs: usize) -> Pixels {
         match tabs {
             0 => px(0.),
-            1 => theme::h_row_side() + theme::s_2(),
+            1 => theme::h_row_side() + tab_sheet::spacing(),
             _ => Self::tab_stack_height(),
         }
     }
@@ -335,7 +335,7 @@ impl Workspace {
     /// to [`TABS_LEAD_ROWS`] tabs, so the sections below them don't squeeze the list to three
     /// rows (#1866).
     pub(super) fn tab_lead_min_height(tabs: usize) -> Pixels {
-        let rows = (theme::h_row_side() + theme::s_2()) * tabs.min(TABS_LEAD_ROWS) as f32;
+        let rows = (theme::h_row_side() + tab_sheet::spacing()) * tabs.min(TABS_LEAD_ROWS) as f32;
         Self::tab_list_min_height(tabs).max(rows)
     }
 
@@ -524,6 +524,15 @@ impl Sidebar {
         let group = SharedString::from(format!("tab-{ix}"));
         let close_button = self.tab_close_button(ix);
         let horizontal = Workspace::horizontal_tabs(cx);
+        let edge = if Workspace::strip_own_row(cx) {
+            tab_sheet::Edge::Top
+        } else if !horizontal && !theme::sidebar_collapsed() {
+            tab_sheet::Edge::Side
+        } else {
+            tab_sheet::Edge::Detached
+        };
+        let joined = edge != tab_sheet::Edge::Detached;
+        let inset = edge.inset();
         // Tabs on top: the close button sits over the end of the tab and takes its room from the
         // title only where it shows (the active tab, the one under the pointer), so the other
         // titles keep it (#533). The title doesn't move, its end is cut sooner.
@@ -543,7 +552,10 @@ impl Sidebar {
             .id(gpui::ElementId::from(("tab", tab.id)))
             .debug_selector(|| format!("tab-{ix}"))
             .group(group.clone())
-            .h(if split {
+            .pt(inset)
+            .h(if edge == tab_sheet::Edge::Top {
+                theme::h_bar()
+            } else if split {
                 row_h + theme::s_8()
             } else if tab.pinned {
                 // Pinned tabs are a tighter group at the top (compact rows are already as tight).
@@ -568,10 +580,13 @@ impl Sidebar {
             .relative()
             // The active tab shares the paper surface with the list.
             .when(active, |d| {
-                // Drawn by the tab once its highlight has travelled here (#605).
+                // Keep the join on the selected row even while the highlight travels (#605).
                 let glide = &self.tabs_glide;
-                d.when(!glide.moving(), |d| d.child(here_layer()))
+                d.when(joined, |d| d.child(edge.face().debug_selector(|| format!("tab-face-{ix}"))))
+                    .when(!joined && !glide.moving(), |d| d.child(here_layer()))
                     .child(glide.mark(here_look()))
+                    // Pinned titles are measured at normal weight to keep their widths stable.
+                    .when(!tab.pinned, |d| d.font_weight(gpui::FontWeight::BOLD))
                     .text_color(theme::text())
             })
             // Asked for again in the background (middle click): fades out from the accent color.
@@ -589,8 +604,9 @@ impl Sidebar {
                 )
             })
             .when(!active, |d| {
-                d.text_color(theme::text_muted())
-                    .hover(|s| s.bg(theme::wash()).text_color(theme::text()))
+                d.child(edge.inactive(group.clone()).debug_selector(|| format!("tab-face-{ix}")))
+                    .text_color(theme::text_muted())
+                    .hover(|s| s.text_color(theme::text()))
             })
             // Dragging another tab over this one reorders live (workspace/tabdrag.rs); dropping on the right half
             // of the content area opens it side by side. Files dropped on a tab go into its current folder (#32).
@@ -688,7 +704,7 @@ impl Sidebar {
             row.child(
                 div()
                     .absolute()
-                    .top_0()
+                    .top(inset)
                     .bottom_0()
                     .right(theme::s_6())
                     .flex()

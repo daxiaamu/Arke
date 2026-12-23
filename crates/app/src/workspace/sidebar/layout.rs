@@ -22,9 +22,9 @@ use crate::layout::Item;
 use crate::settings::{SettingsStore, SidebarSection};
 use crate::splitter::{DragEnd, Splitter};
 use crate::theme;
-use crate::workspace::Workspace;
 use crate::workspace::sidebar_keys::NavRow;
 use crate::workspace::tabdrag::PlaceRow;
+use crate::workspace::{Workspace, tab_sheet};
 
 /// How much more readily the tab list shrinks than the places above it when the sidebar runs out
 /// of room (flex shrink factors): it gives way to its minimum before the places shrink.
@@ -651,7 +651,7 @@ impl Sidebar {
             .flex_1()
             .min_h_0()
             .pl(theme::s_12())
-            .pr(theme::s_8())
+            .pr(tab_sheet::gutter())
             .pb(theme::s_8())
             .gap(theme::s_2())
             // A right click that no row, tab or heading takes (the space below the tabs, between
@@ -691,13 +691,17 @@ impl Sidebar {
                     Some(self.tabs_glide.layer(self.tabs_scroll.clone())),
                     div()
                         .id("tab-list")
+                        // Let the surface paint under the scrollbar, keeping the row hit
+                        // targets and the drag handles outside the scrollbar's track.
+                        .mr(-tab_sheet::gutter())
+                        .pr(tab_sheet::gutter())
                         .a11y(
                             gpui::Role::TabList,
                             super::super::saved::tabs_label_of(self.props.workspace_name.clone()),
                         )
                         .flex()
                         .flex_col()
-                        .gap(theme::s_2())
+                        .gap(tab_sheet::spacing())
                         // Dropping in the gaps between tabs moves the tab to the end.
                         .on_drop(self.on_window(Workspace::drop_tab_at_end)),
                     rows,
@@ -731,15 +735,13 @@ impl Sidebar {
                     crate::explorer::ScrollAxis::Vertical,
                     cx,
                 ))
-                // The file list's scrollbar (#323), only while the tabs don't fit. It sits in the
-                // gutter between the tabs and the sidebar's edge, so it doesn't cover their close
-                // buttons.
+                // Only while the tabs overflow, over their trailing padding (#323).
                 .child(
                     crate::scrollbar::scrollbar(
                         self.tabs_scroll.clone(),
                         Rc::clone(&self.tabs_bar),
                     )
-                    .right(px(2.) - theme::s_8()),
+                    .right(px(2.) - tab_sheet::gutter()),
                 ),
             )
         };

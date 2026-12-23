@@ -241,8 +241,10 @@ impl Workspace {
             .map(|b| (b.left(), b.right()))
             .collect();
         let offset = scroll.offset();
+        // The strip's end padding belongs to the tabs' outward curves.
+        let padding = super::tab_sheet::spacing();
         let x = step_to(
-            (view.left(), view.right()),
+            (view.left() + padding, view.right() - padding),
             &items,
             offset.x,
             scroll.max_offset().x,
