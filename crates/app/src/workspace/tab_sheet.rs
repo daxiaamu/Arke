@@ -41,20 +41,25 @@ impl Edge {
         div().absolute().inset_0().top(self.inset()).right(right)
     }
 
-    /// Only the outside corners are round. Keep the outline inside the slot so the
-    /// title and close button have the same room as on the selected tab.
+    /// The paper already draws its edge. Leave that side open and square so the
+    /// tab's fill reaches the paper without a second stroke along the seam.
     pub(super) fn inactive(self, group: SharedString) -> gpui::Div {
-        let mut card = self.surface().rounded(theme::r_8());
-        let corners = &mut card.style().corner_radii;
-        if self == Self::Top {
-            corners.bottom_left = None;
-            corners.bottom_right = None;
-        } else if self == Self::Side {
-            corners.top_right = None;
-            corners.bottom_right = None;
+        let mut card = self.surface().rounded(theme::r_8()).border_1();
+        let style = card.style();
+        match self {
+            Self::Top => {
+                style.border_widths.bottom = None;
+                style.corner_radii.bottom_left = None;
+                style.corner_radii.bottom_right = None;
+            }
+            Self::Side => {
+                style.border_widths.right = None;
+                style.corner_radii.top_right = None;
+                style.corner_radii.bottom_right = None;
+            }
+            Self::Detached => {}
         }
-        card.border_1()
-            .border_color(theme::line_strong())
+        card.border_color(theme::line_strong())
             .bg(if theme::is_dark() {
                 theme::scrim()
             } else {
@@ -130,6 +135,21 @@ fn contour(path: &mut PathBuilder, bounds: Bounds<Pixels>, side: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn inactive_tabs_omit_only_the_edge_against_the_paper() {
+        for (edge, right, bottom) in [
+            (Edge::Top, true, false),
+            (Edge::Side, false, true),
+            (Edge::Detached, true, true),
+        ] {
+            let mut card = edge.inactive("tab".into());
+            let border = &card.style().border_widths;
+            assert!(border.top.is_some() && border.left.is_some());
+            assert_eq!(border.right.is_some(), right);
+            assert_eq!(border.bottom.is_some(), bottom);
+        }
+    }
 
     #[test]
     fn inactive_tabs_have_square_corners_towards_the_page() {
