@@ -44,13 +44,15 @@ impl Edge {
     /// Only the outside corners are round. Keep the outline inside the slot so the
     /// title and close button have the same room as on the selected tab.
     pub(super) fn inactive(self, group: SharedString) -> gpui::Div {
-        let r = theme::r_8();
-        let card = self.surface();
-        let card = match self {
-            Self::Top => card.rounded_t(r),
-            Self::Side => card.rounded_l(r),
-            Self::Detached => card.rounded(r),
-        };
+        let mut card = self.surface().rounded(theme::r_8());
+        let corners = &mut card.style().corner_radii;
+        if self == Self::Top {
+            corners.bottom_left = None;
+            corners.bottom_right = None;
+        } else if self == Self::Side {
+            corners.top_right = None;
+            corners.bottom_right = None;
+        }
         card.border_1()
             .border_color(theme::line_strong())
             .bg(if theme::is_dark() {
