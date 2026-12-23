@@ -10,7 +10,7 @@ use gpui::{
 };
 use rust_i18n::t;
 
-use super::{Sidebar, TabRow, here_layer, here_look};
+use super::{Sidebar, TabRow, here_layer};
 use crate::a11y::A11yExt as _;
 use crate::assets::Icon;
 use crate::components::{IconButton, IconButtonSize};
@@ -96,8 +96,6 @@ impl Sidebar {
             .filter(|&ix| ix < count && ix != tabs.active);
         self.tab_peek.set(peek);
         let shown = peek.unwrap_or(tabs.active);
-        self.tabs_glide
-            .rest(tabs.rows.get(tabs.active).map(|t| t.id).as_ref());
         let (turn, from_below) = self.tab_turn.get();
         // The active tab is a card by its highlight; one turned to gets an outline.
         let card = div()
@@ -580,11 +578,14 @@ impl Sidebar {
             .relative()
             // The active tab shares the paper surface with the list.
             .when(active, |d| {
-                // Keep the join on the selected row even while the highlight travels (#605).
-                let glide = &self.tabs_glide;
-                d.when(joined, |d| d.child(edge.face().debug_selector(|| format!("tab-face-{ix}"))))
-                    .when(!joined && !glide.moving(), |d| d.child(here_layer()))
-                    .child(glide.mark(here_look()))
+                // The tab face is the selection. A separate moving fill would cover
+                // the entire slot, including the space above the tab.
+                let face = if joined {
+                    edge.face().debug_selector(|| format!("tab-face-{ix}")).into_any_element()
+                } else {
+                    here_layer()
+                };
+                d.child(face)
                     // Pinned titles are measured at normal weight to keep their widths stable.
                     .when(!tab.pinned, |d| d.font_weight(gpui::FontWeight::BOLD))
                     .text_color(theme::text())

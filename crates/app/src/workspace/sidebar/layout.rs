@@ -679,16 +679,13 @@ impl Sidebar {
             sidebar.child(self.render_tab_stack(cx))
         } else {
             let tabs = &self.props.tabs;
-            let active = tabs.rows.get(tabs.active).map(|t| t.id);
-            self.tabs_glide.target(active.as_ref());
             let rows: Vec<AnyElement> = (0..tabs.rows.len())
                 .map(|ix| self.render_tab(ix, false, cx))
                 .collect();
             let tab_count = rows.len();
             self.reveal_tab(tabs.active);
             sidebar.child(
-                scrolling_over(
-                    Some(self.tabs_glide.layer(self.tabs_scroll.clone())),
+                scrolling(
                     div()
                         .id("tab-list")
                         // Let the surface paint under the scrollbar, keeping the row hit

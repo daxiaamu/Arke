@@ -4978,46 +4978,48 @@ fn tabs_reorder_with_the_shared_drag(cx: &mut TestAppContext) {
     crate::motion::force_for_test(false);
 }
 
-/// #605: switching tabs is done at once, and the active tab's highlight travels from the tab
-/// that was active to the new one instead of jumping; with animations off it doesn't travel.
+/// The selected sheet is painted at its destination on the first frame. The
+/// old travelling highlight was an extra rectangle the size of the whole slot,
+/// taller than the horizontal face and narrower than the sidebar face.
 #[gpui::test]
-fn the_active_tab_highlight_travels_to_the_new_tab(cx: &mut TestAppContext) {
-    crate::motion::force_for_test(true);
-    let fs = FakeFs::new();
-    for dir in [r"C:\a", r"C:\b"] {
-        fs.insert_many(dir, 1);
-    }
+fn switching_tabs_draws_no_moving_background(cx: &mut TestAppContext) {
+    use crate::settings::{SettingsStore, TabLayout};
+
+    let fs = folders(&[r"C:\a", r"C:\b"]);
     let (ws, cx) = setup_workspace(cx, fs, r"C:\a");
     let first = ws.update(cx, |ws, _| ws.active_view().clone());
-    wait_until(cx, &first, "load", loaded(r"C:\a"));
+    wait_until(cx, &first, "a", loaded(r"C:\a"));
     open_tabs(&ws, cx, &[r"C:\b"]);
-    settle(cx);
-    assert_eq!(active(&ws, cx), 1);
-    let was = cx.debug_bounds("tab-1").expect("tab b");
-
-    ws.update_in(cx, |ws, window, cx| ws.activate(0, window, cx));
-    cx.update(|window, _| window.refresh());
-    cx.run_until_parked();
-    assert_eq!(active(&ws, cx), 0, "the switch itself is at once");
-    let from = ws
-        .update(cx, |ws, cx| ws.sidebar().read(cx).tab_glide())
-        .expect("the highlight travels");
-    assert!(
-        (from.top() - was.top()).abs() < gpui::px(0.5)
-            && (from.size.height - was.size.height).abs() < gpui::px(0.5),
-        "from the tab that was active: {from:?} {was:?}"
-    );
-
+    crate::motion::force_for_test(true);
+    for layout in [TabLayout::Horizontal, TabLayout::Vertical] {
+        cx.update(|_, cx| {
+            SettingsStore::global(cx).update(cx, |s, cx| {
+                s.update(|st| st.tab_layout = layout, cx);
+            });
+        });
+        settle(cx);
+        let a = cx.debug_bounds("tab-0").expect("first tab");
+        let b = cx.debug_bounds("tab-1").expect("second tab");
+        for ix in [0, 1] {
+            ws.update_in(cx, |ws, window, cx| ws.activate(ix, window, cx));
+            cx.update(|window, _| window.refresh());
+            cx.run_until_parked();
+            assert_eq!(active(&ws, cx), ix);
+            let (scale, quads) =
+                cx.update(|window, _| (window.scale_factor(), window.painted_quads()));
+            let area = a.union(&b).scale(scale);
+            let slot = a.scale(scale).size;
+            assert!(
+                !quads.iter().any(|q| {
+                    q.bounds.intersects(&area)
+                        && (q.bounds.size.width.0 - slot.width.0).abs() <= 1.
+                        && (q.bounds.size.height.0 - slot.height.0).abs() <= 1.
+                }),
+                "unexpected full-slot highlight in {layout:?}"
+            );
+        }
+    }
     crate::motion::force_for_test(false);
-    settle(cx);
-    ws.update_in(cx, |ws, window, cx| ws.activate(1, window, cx));
-    cx.update(|window, _| window.refresh());
-    cx.run_until_parked();
-    assert_eq!(
-        ws.update(cx, |ws, cx| ws.sidebar().read(cx).tab_glide()),
-        None,
-        "animations off: it is simply there"
-    );
 }
 
 /// #574: the sidebar's Home row lines up with the first row beside it, under the title row they

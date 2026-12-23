@@ -557,9 +557,6 @@ impl Workspace {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        // The active tab's highlight travels to the new one when it changes (#605).
-        let active = self.tabs.get(self.active).map(|t| t.id);
-        self.sidebar.read(cx).tabs_glide.target(active.as_ref());
         let tabs: Vec<AnyElement> = (0..self.tabs.len())
             .map(|ix| {
                 // Pinned tabs are as wide as their title needs and don't shrink, like a
@@ -650,8 +647,6 @@ impl Workspace {
             .when(edges.overflow && !in_title, |d| {
                 d.child(Self::strip_scroll_button(false, edges.back, cx))
             })
-            // Under the tabs: where the active tab's highlight travels.
-            .child(self.sidebar.read(cx).tabs_glide.layer(scroll.clone()))
             // A drag resting at either end scrolls the tabs that way.
             .children(crate::explorer::edge_scroller(
                 scroll.clone(),

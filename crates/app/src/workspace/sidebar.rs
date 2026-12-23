@@ -536,8 +536,6 @@ pub(crate) struct Sidebar {
     /// The highlight of the current folder among the places (a tile or a row) travels to the
     /// new one when it changes (#605).
     pub(super) places_glide: crate::motion::Glide<PathBuf>,
-    /// The highlight of the active tab, in the sidebar's list or on the strip, the same way.
-    pub(super) tabs_glide: crate::motion::Glide<u64>,
     /// While the layout editor is open, the rows of the places' lists slide to their new places
     /// as its sections change order (`edit_layout.rs`), each known by its section and its place
     /// in it.
@@ -599,7 +597,6 @@ impl Sidebar {
             frame_wanted: std::cell::Cell::new(false),
             keys: super::sidebar_keys::SidebarKeys::default(),
             places_glide: crate::motion::Glide::default(),
-            tabs_glide: crate::motion::Glide::default(),
             sections_flip: std::rc::Rc::default(),
             sections_flip_on: std::cell::Cell::new(false),
         }
@@ -784,11 +781,6 @@ impl Sidebar {
     /// Changes each time expanding the sidebar plays its slide.
     pub(crate) const fn expand_serial(&self) -> u64 {
         self.expand_cue.serial()
-    }
-
-    /// Where the active tab's highlight is travelling from, while it travels (#605).
-    pub(crate) fn tab_glide(&self) -> Option<Bounds<Pixels>> {
-        self.tabs_glide.moving_from()
     }
 
     /// Scrolls the places `y` down from the top.
@@ -1210,9 +1202,8 @@ impl Workspace {
 
 /// Highlight for the current location (favorite tile, tab): a paper surface, lifted a little in
 /// the dark theme so it stands out from the frame (#1150); the selection's wash when the frame
-/// is the paper already (#576). Background and border are drawn on this
-/// layer, text above it. The tab or folder changes at once; the highlight travels to it
-/// (`motion::Glide`, see [`here_look`]) and this layer is drawn once it is there.
+/// is the paper already (#576). Detached tabs draw this immediately. Favorite
+/// tiles draw it once the folder highlight arrives.
 fn here_layer() -> AnyElement {
     div()
         .absolute()
@@ -1228,7 +1219,7 @@ fn here_layer() -> AnyElement {
         .into_any_element()
 }
 
-/// How [`here_layer`] looks, for its highlight travelling between tiles and tabs.
+/// How [`here_layer`] looks, for the folder highlight travelling between tiles and rows.
 fn here_look() -> crate::motion::Look {
     crate::motion::Look {
         fill: theme::here_fill(),

@@ -635,12 +635,11 @@ fn the_tabs_stack_when_the_sidebar_is_short(cx: &mut TestAppContext) {
     assert!(tab_shown(cx, 4));
 }
 
-/// The sidebar gets short (a smaller window, places that come in as Arke starts) while the active
-/// tab's highlight is on its way to a tab just switched to: on the stack's card it is there at
-/// once, or the card would have none from then on (#1588).
+/// If the sidebar gets short immediately after switching, the stack must show
+/// the newly selected tab with its face in place (#1588).
 #[gpui::test]
 #[cfg_attr(not(windows), ignore = "written with Windows paths")]
-fn tabs_stacked_while_the_highlight_moves_keep_it(cx: &mut TestAppContext) {
+fn tabs_stacked_after_switching_show_the_selected_face(cx: &mut TestAppContext) {
     let (ws, cx) = window(cx);
     open_tabs(&ws, cx, 1);
     let mut height = 900.;
@@ -659,10 +658,10 @@ fn tabs_stacked_while_the_highlight_moves_keep_it(cx: &mut TestAppContext) {
     cx.run_until_parked();
     cx.simulate_resize(gpui::size(px(1200.), px(height)));
     refresh(cx);
-    let glide = ws.update(cx, |ws, cx| ws.sidebar().read(cx).tab_glide());
     crate::motion::force_for_test(false);
     assert!(drawn(cx, "tab-stack"));
-    assert_eq!(glide, None, "the highlight is on the card");
+    assert!(drawn(cx, "tab-face-0"));
+    assert!(!drawn(cx, "tab-face-1"));
 }
 
 fn right_click(cx: &mut VisualTestContext, at: gpui::Point<Pixels>) {
