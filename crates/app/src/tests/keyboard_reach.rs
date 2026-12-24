@@ -637,6 +637,11 @@ const SURFACES: &[Surface] = &[
 /// What makes a surface without being one the window opens by itself.
 const NOT_SURFACES: &[(&str, &str)] = &[
     (
+        "menu:workspace/favorites_bar.rs",
+        "drop targets shown only while holding a file drag. Focus stays at its source. \
+         The keyboard can open the same folder and use Open with from the file menu",
+    ),
+    (
         "dialog-role:workspace/update_page.rs",
         "the update notice in the window's corner: it never takes the keyboard, and Settings › \
          Updates does what it offers",

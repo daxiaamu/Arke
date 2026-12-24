@@ -570,15 +570,24 @@ fn chinese_file_names_sort_without_panic(cx: &mut TestAppContext) {
     );
     let (view, cx) = setup(cx, fs, Arc::default(), r"C:\zh");
     wait_until(cx, &view, "load", loaded(r"C:\zh"));
-    assert_eq!(
-        view.update(cx, |v, _| names(v)),
-        [
-            "專案",
-            "報告_2.docx",
-            "報告_10.docx",
-            "報表_10.xlsx",
-            "照片.png"
-        ]
+    // Windows orders these names by the user's locale. In particular, 報表 precedes
+    // 報告 in pinyin order. Keep the folder first and check the numeric order too.
+    let mut expected = [
+        "專案",
+        "報告_2.docx",
+        "報告_10.docx",
+        "報表_10.xlsx",
+        "照片.png",
+    ];
+    if arke_core::collate::available() {
+        expected[1..].sort_by_cached_key(|name| file(name, 1).collation().to_vec());
+    }
+    let actual = view.update(cx, |v, _| names(v));
+    assert_eq!(actual, expected);
+    assert!(
+        actual
+            .windows(2)
+            .any(|pair| pair == ["報告_2.docx", "報告_10.docx"])
     );
 }
 
