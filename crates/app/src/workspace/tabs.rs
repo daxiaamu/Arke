@@ -136,18 +136,32 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if let Some(tab) = self.open_or_reuse_folder(path, at, activate, window, cx)
+            && !activate
+        {
+            self.flash_tab(tab, cx);
+        }
+    }
+
+    /// Returns the existing tab, if any. The caller decides whether to signal reuse.
+    fn open_or_reuse_folder(
+        &mut self,
+        path: PathBuf,
+        at: usize,
+        activate: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<usize> {
         if Self::one_tab_per_folder(cx)
             && let Some((tab, pane)) = self.tab_showing(&path, self.slot_at(at).right, cx)
         {
             if activate {
                 self.activate_pane(tab, pane, window, cx);
-            } else {
-                // In the background nothing would seem to happen: the tab on it flashes.
-                self.flash_tab(tab, cx);
             }
-            return;
+            return Some(tab);
         }
         self.open_tab(path, at, activate, window, cx);
+        None
     }
 
     /// Opens `path` in a new tab from the content of tab `opener`: it goes right after that tab,
@@ -1187,7 +1201,8 @@ impl Workspace {
         }
         if modifiers.control {
             let at = self.end_of_tabs();
-            self.open_folder_tab(path, at, modifiers.shift, window, cx);
+            // Ctrl-click on the favorites bar or sidebar quietly reuses an open tab.
+            self.open_or_reuse_folder(path, at, modifiers.shift, window, cx);
         } else {
             self.navigate_active(path, window, cx);
         }

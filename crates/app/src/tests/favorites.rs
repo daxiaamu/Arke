@@ -1902,6 +1902,38 @@ fn favorites_bar_loads_each_program_icon_outside_the_listing(cx: &mut TestAppCon
 
 #[gpui::test]
 #[cfg_attr(not(windows), ignore = "Windows paths")]
+fn favorites_bar_ctrl_click_reuses_a_folder_without_flashing(cx: &mut TestAppContext) {
+    use crate::settings::TabLayout;
+
+    let (ws, _, cx) = bar_fixture(cx);
+    click_drawn_with(cx, "bar-item-0", Modifiers::control_shift());
+    let view = ws.update(cx, |ws, _| ws.active_view().clone());
+    wait_until(cx, &view, "favorite", loaded(r"C:\w\a"));
+    for layout in [TabLayout::Horizontal, TabLayout::Vertical] {
+        change(cx, move |s| s.tab_layout = layout);
+        for active in [1, 0] {
+            ws.update_in(cx, |ws, window, cx| ws.activate(active, window, cx));
+            refresh(cx);
+            click_drawn_with(cx, "bar-item-0", Modifiers::control());
+            ws.update(cx, |ws, _| {
+                assert_eq!(ws.tab_views().count(), 2);
+                assert_eq!(ws.active, active);
+                assert_eq!(ws.tab_flash_for_test(1), None);
+            });
+        }
+        click_drawn_with(cx, "bar-item-0", Modifiers::control_shift());
+        assert_eq!(ws.update(cx, |ws, _| ws.active), 1);
+    }
+    change(cx, |s| s.one_tab_per_folder = false);
+    click_drawn_with(cx, "bar-item-0", Modifiers::control());
+    assert_eq!(
+        ws.update(cx, |ws, _| (ws.tab_views().count(), ws.active)),
+        (3, 1)
+    );
+}
+
+#[gpui::test]
+#[cfg_attr(not(windows), ignore = "Windows paths")]
 fn favorites_bar_layout_and_editing(cx: &mut TestAppContext) {
     let (ws, shell, cx) = bar_fixture(cx);
     let bar = bounds(cx, "favorites-bar");
