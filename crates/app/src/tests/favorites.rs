@@ -1805,6 +1805,99 @@ fn favorites_bar_folder_and_program_drops(cx: &mut TestAppContext) {
 
 #[gpui::test]
 #[cfg_attr(not(windows), ignore = "Windows paths")]
+fn favorites_bar_hover_then_open_with_program(cx: &mut TestAppContext) {
+    let (ws, shell, cx) = bar_fixture(cx);
+    let start = bounds(cx, "name:x.txt");
+    let folder = bounds(cx, "bar-item-0");
+    pick_up(cx, start);
+    cx.simulate_mouse_move(folder.center(), MouseButton::Left, Modifiers::none());
+    cx.run_until_parked();
+    assert!(!drawn(cx, "bar-menu"));
+    let editor = wait_for_bar_menu(cx);
+    assert!(near(bounds(cx, "bar-menu").top(), folder.bottom()));
+    assert!(drawn(cx, "bar-menu-row-1"), "shortcut offered too");
+    cx.simulate_mouse_move(
+        point(folder.right() + px(6.), folder.bottom() - px(2.)),
+        MouseButton::Left,
+        Modifiers::none(),
+    );
+    refresh(cx);
+    assert!(
+        drawn(cx, "bar-menu"),
+        "diagonal approach to the first program"
+    );
+    cx.simulate_mouse_move(editor, MouseButton::Left, Modifiers::none());
+    cx.run_until_parked();
+    cx.executor().advance_clock(crate::spring::SPRING_DELAY);
+    refresh(cx);
+    assert!(drawn(cx, "bar-menu"));
+    assert!(shell.ops().is_empty() && shell.programs_run.lock().is_empty());
+    ws.update(cx, |ws, cx| {
+        assert!(loaded(r"C:\w")(ws.active_view().read(cx)))
+    });
+    cx.simulate_mouse_up(editor, MouseButton::Left, Modifiers::none());
+    wait_shell_in(cx, "program in the bar folder", || {
+        !shell.programs_run.lock().is_empty()
+    });
+    refresh(cx);
+    assert_eq!(
+        *shell.programs_run.lock(),
+        [(p("a").join("editor.EXE"), vec![p("x.txt")])]
+    );
+    assert!(shell.ops().is_empty());
+    assert!(!drawn(cx, "bar-menu"));
+}
+
+fn wait_for_bar_menu(cx: &mut VisualTestContext) -> Point<Pixels> {
+    cx.executor().advance_clock(crate::spring::SPRING_DELAY);
+    cx.run_until_parked();
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while !drawn(cx, "bar-menu-row-0") {
+        assert!(Instant::now() < deadline, "waiting for the program list");
+        std::thread::sleep(Duration::from_millis(5));
+        cx.run_until_parked();
+    }
+    bounds(cx, "bar-menu-row-0").center()
+}
+
+#[gpui::test]
+#[cfg_attr(not(windows), ignore = "Windows paths")]
+fn favorites_bar_hover_from_explorer_and_cancel(cx: &mut TestAppContext) {
+    use gpui::{ExternalPaths, FileDropEvent};
+    let (_ws, shell, cx) = bar_fixture(cx);
+    let position = bounds(cx, "bar-item-0").center();
+    for cancel in [true, false] {
+        cx.simulate_event(FileDropEvent::Entered {
+            position,
+            paths: ExternalPaths(vec![p("x.txt"), p("b")].into()),
+        });
+        cx.run_until_parked();
+        cx.simulate_event(FileDropEvent::Pending { position });
+        cx.run_until_parked();
+        let editor = wait_for_bar_menu(cx);
+        cx.simulate_event(FileDropEvent::Pending { position: editor });
+        cx.run_until_parked();
+        assert!(shell.programs_run.lock().is_empty());
+        if cancel {
+            cx.simulate_event(FileDropEvent::Exited);
+        } else {
+            cx.simulate_event(FileDropEvent::Submit { position: editor });
+        }
+        refresh(cx);
+        assert!(!drawn(cx, "bar-menu"));
+    }
+    wait_shell_in(cx, "external drop", || {
+        !shell.programs_run.lock().is_empty()
+    });
+    assert_eq!(
+        *shell.programs_run.lock(),
+        [(p("a").join("editor.EXE"), vec![p("x.txt"), p("b")])]
+    );
+    assert!(shell.ops().is_empty());
+}
+
+#[gpui::test]
+#[cfg_attr(not(windows), ignore = "Windows paths")]
 fn favorites_bar_mixed_drop_from_explorer(cx: &mut TestAppContext) {
     use gpui::{ExternalPaths, FileDropEvent};
     let (ws, shell, cx) = bar_fixture(cx);

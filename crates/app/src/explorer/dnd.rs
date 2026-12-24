@@ -1458,6 +1458,7 @@ pub(crate) struct DropPlace {
     tab_id: Option<u64>,
     /// A tree row under a favorite (not under This PC): the tree [`SpringAction::Expand`] opens.
     favorites_tree: bool,
+    in_bar_menu: bool,
     /// A favorite dragged out of the sidebar over it is over a place that takes drops (and
     /// stays a favorite). Not over a list's blank space: see [`Self::not_for_favorites`].
     for_favorites: bool,
@@ -1534,6 +1535,7 @@ impl DropPlace {
             item: None,
             levels: None,
             tab_id: None,
+            in_bar_menu: false,
             favorites_tree: false,
             for_favorites: true,
             on_add: None,
@@ -1553,11 +1555,17 @@ impl DropPlace {
             item: None,
             levels: None,
             tab_id: None,
+            in_bar_menu: false,
             favorites_tree: false,
             for_favorites: false,
             on_add: None,
             shortcut: None,
         }
+    }
+
+    pub(crate) fn in_bar_menu(mut self) -> Self {
+        self.in_bar_menu = true;
+        self
     }
 
     pub(crate) fn look(mut self, look: Look) -> Self {
@@ -1677,9 +1685,14 @@ impl DropPlace {
     }
 
     /// What its countdown does when the policy's `action` ends it.
-    fn spring_action(&self, action: SpringAction) -> Option<crate::spring::Action> {
+    fn spring_action(
+        &self,
+        action: SpringAction,
+        bounds: Bounds<Pixels>,
+    ) -> Option<crate::spring::Action> {
         use crate::spring::Action as A;
         Some(match action {
+            SpringAction::BarMenu => A::BarMenu(self.dest.as_deref()?.to_path_buf(), bounds),
             SpringAction::Open => A::Open(self.dest.as_deref()?.to_path_buf()),
             SpringAction::Expand => {
                 A::Expand(self.dest.as_deref()?.to_path_buf(), self.favorites_tree)
@@ -1872,8 +1885,17 @@ fn passed<T: 'static>(
     window: &mut Window,
     cx: &mut App,
 ) -> bool {
-    if e.bounds.contains(&e.event.position) {
-        return false;
+    let pos = e.event.position;
+    if e.bounds.contains(&pos) {
+        // Drag moves run in capture, even for occluded rows. Keep the OLE cursor and
+        // hover timers on the same layer as the eventual mouse-up.
+        let in_menu = window
+            .root::<crate::workspace::Workspace>()
+            .flatten()
+            .is_some_and(|ws| ws.read(cx).bar_menu_contains(pos));
+        if place.in_bar_menu == in_menu {
+            return false;
+        }
     }
     report(place, None, e, cx);
     crate::spring::leave(&place.key, window, cx);
@@ -1913,7 +1935,10 @@ fn moved<T: 'static>(
     if let Some(spring) = decision.spring {
         debug_assert_eq!(spring.delay, crate::spring::SPRING_DELAY, "one delay");
     }
-    match decision.spring.and_then(|s| place.spring_action(s.action)) {
+    match decision
+        .spring
+        .and_then(|s| place.spring_action(s.action, e.bounds))
+    {
         Some(action) => crate::spring::hover_at(
             place.key.to_string(),
             action,

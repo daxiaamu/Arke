@@ -5,14 +5,15 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use gpui::{
-    AnyElement, App, ClickEvent, Context, MouseButton, MouseDownEvent, Pixels, ScrollHandle,
-    SharedString, Window, div, prelude::*, px,
+    AnyElement, App, Bounds, ClickEvent, Context, MouseButton, MouseDownEvent, Pixels,
+    ScrollHandle, SharedString, Window, div, prelude::*, px,
 };
 use rust_i18n::t;
 
 use super::{Workspace, tooltip};
 use crate::a11y::A11yExt as _;
 use crate::assets::{Icon, tinted};
+use crate::components::MenuRow;
 use crate::explorer::drop_policy::{Role, Target};
 use crate::explorer::{Added, DropPlace, TakesDrops as _, runs_dropped_files};
 use crate::settings::SettingsStore;
@@ -196,7 +197,7 @@ impl Workspace {
 
         let tab = Self::tab_target(&cx.entity().downgrade());
         let place = if !file {
-            DropPlace::folder(path.as_path(), Role::Favorite, tab)
+            DropPlace::folder(path.as_path(), Role::BarFolder, tab)
         } else if program {
             DropPlace::program(path.as_path(), tab)
         } else if let Some(zip) = crate::explorer::enter::into_zip(&path) {
@@ -270,7 +271,13 @@ impl Workspace {
                         .filter(|_| settings.is_favorite_file(path) && m.media_allowed(path))
                 })
                 .collect();
-            m.want(owner, keys.iter().flatten().cloned().collect(), cx);
+            let mut wanted: Vec<_> = keys.iter().flatten().cloned().collect();
+            if let Some(menu) = &self.bar_menu {
+                wanted.extend(menu.visible_rows().filter_map(|(_, row)| {
+                    row.icon_key(px).filter(|_| m.media_allowed(&row.path))
+                }));
+            }
+            m.want(owner, wanted, cx);
             keys.into_iter()
                 .map(|key| key.and_then(|k| m.get(&k)))
                 .collect::<Vec<_>>()
@@ -388,5 +395,247 @@ impl Workspace {
                     })),
             )
             .into_any_element()
+    }
+}
+
+// A separate window cannot receive mouse events while the dragging window holds capture.
+// Keep the menu on this window's drop surface, touching its bookmark.
+pub(super) struct BarMenu {
+    folder: PathBuf,
+    anchor: Bounds<Pixels>,
+    panel: Bounds<Pixels>,
+    scroll: ScrollHandle,
+    rows: Option<std::io::Result<Vec<BarRow>>>,
+    // Dropping the menu cancels the receiver, including on a switch between bookmarks.
+    _load: gpui::Task<()>,
+}
+
+struct BarRow {
+    path: PathBuf,
+    name: SharedString,
+    folder: bool,
+}
+
+impl BarRow {
+    fn list(fs: &dyn arke_core::Fs, dir: &Path, hidden: bool) -> std::io::Result<Vec<Self>> {
+        let mut items: Vec<_> = fs
+            .read_dir(dir)?
+            .filter_map(Result::ok)
+            .filter(|e| !e.concealed(hidden) && (e.is_dir_like() || runs_dropped_files(&e.name)))
+            .collect();
+        items.sort_by(|a, b| {
+            a.is_dir_like()
+                .cmp(&b.is_dir_like())
+                .then_with(|| arke_core::sort::natural_cmp(&a.sort_key, &b.sort_key))
+        });
+        Ok(items
+            .into_iter()
+            .map(|entry| Self {
+                path: dir.join(&*entry.name),
+                name: entry.name.to_string().into(),
+                folder: entry.is_dir_like(),
+            })
+            .collect())
+    }
+
+    fn icon_key(&self, pixels: u32) -> Option<crate::media::MediaKey> {
+        if self.folder {
+            return None;
+        }
+        crate::media::MediaKey::favorite_file_icon(&self.path, pixels)
+    }
+}
+
+impl BarMenu {
+    fn rows(&self) -> &[BarRow] {
+        self.rows
+            .as_ref()
+            .and_then(|r| r.as_deref().ok())
+            .unwrap_or_default()
+    }
+
+    fn layout(&mut self, window: &Window) {
+        let view = window.viewport_size();
+        let width = theme::scaled_px(300.).min(view.width);
+        let height = theme::h_ctl_md() * self.rows().len().clamp(1, 12) as f32 + theme::s_4() * 2.;
+        let x = self.anchor.left().clamp(px(0.), view.width - width);
+        let y = self.anchor.bottom();
+        self.panel = Bounds::new(
+            gpui::point(x, y),
+            gpui::size(width, height.min((view.height - y).max(px(0.)))),
+        );
+    }
+
+    // A diagonal move from a narrow bookmark to a wide row can briefly cross the
+    // neighboring bookmark. Keep the menu open on that path without taking its drops.
+    fn keeps_open(&self, pos: gpui::Point<Pixels>) -> bool {
+        if self.anchor.contains(&pos) || self.panel.contains(&pos) {
+            return true;
+        }
+        let mid = self.anchor.center().y;
+        if pos.y <= mid || pos.y >= self.panel.top() {
+            return false;
+        }
+        let t = (pos.y - mid) / (self.panel.top() - mid);
+        let left = self.anchor.left() + (self.panel.left() - self.anchor.left()) * t;
+        let right = self.anchor.right() + (self.panel.right() - self.anchor.right()) * t;
+        pos.x >= left && pos.x < right
+    }
+
+    // Only build drop targets and request program icons for the visible slice.
+    fn visible_rows(&self) -> impl Iterator<Item = (usize, &BarRow)> {
+        let height = theme::h_ctl_md();
+        let start = (-self.scroll.offset().y / height).floor() as usize;
+        let count = (self.panel.size.height / height).ceil() as usize + 1;
+        self.rows().iter().enumerate().skip(start).take(count)
+    }
+
+    fn content(
+        &self,
+        ws: &Workspace,
+        window: &Window,
+        cx: &Context<Workspace>,
+    ) -> gpui::Stateful<gpui::Div> {
+        let mut list = div()
+            .id("bar-menu-list")
+            .flex()
+            .flex_col()
+            .min_h_0()
+            .overflow_y_scroll()
+            .track_scroll(&self.scroll);
+        let note = match &self.rows {
+            None => Some(t!("info.loading")),
+            Some(Err(_)) => Some(t!("filter.contents_unavailable")),
+            Some(Ok(rows)) if rows.is_empty() => Some(t!("menu.submenu_empty")),
+            Some(Ok(_)) => None,
+        };
+        if let Some(note) = note {
+            return list.child(
+                MenuRow::new("bar-menu-note", note.into_owned())
+                    .disabled(true)
+                    .into_div(),
+            );
+        }
+        let pixels = crate::media::icon_source_px(f32::from(theme::icon()), window.scale_factor());
+        let media = ws.active_view().read(cx).media.read(cx);
+        let tab = Workspace::tab_target(&cx.entity().downgrade());
+        let mut end = 0;
+        let spacer = |rows: usize| div().flex_none().h(theme::h_ctl_md() * rows as f32);
+        for (ix, row) in self.visible_rows() {
+            if end == 0 {
+                list = list.child(spacer(ix));
+            }
+            end = ix + 1;
+            let item = MenuRow::new(("bar-menu-row", ix), row.name.clone())
+                .selector(format!("bar-menu-row-{ix}"));
+            let (item, place) = if row.folder {
+                (
+                    item.icon(crate::assets::folder_glyph(&row.path)),
+                    DropPlace::folder(row.path.as_path(), Role::Levels, tab.clone()),
+                )
+            } else {
+                let icon = row
+                    .icon_key(pixels)
+                    .and_then(|k| media.get(&k))
+                    .map_or_else(
+                        || crate::explorer::path_icon(&row.path, theme::icon()),
+                        |image| bar_image(image).into_any_element(),
+                    );
+                (
+                    item.icon_element(icon),
+                    DropPlace::program(row.path.as_path(), tab.clone()),
+                )
+            };
+            list = list.child(item.into_div().drop_target(place.in_bar_menu()));
+        }
+        list.child(spacer(self.rows().len() - end))
+    }
+}
+
+impl Workspace {
+    pub(crate) fn open_bar_menu(
+        &mut self,
+        path: &Path,
+        anchor: Bounds<Pixels>,
+        cx: &mut Context<Self>,
+    ) {
+        if self
+            .bar_menu
+            .as_ref()
+            .is_some_and(|menu| menu.folder == path)
+        {
+            return;
+        }
+        let fs = Arc::clone(&self.services.fs);
+        let hidden = SettingsStore::global(cx).read(cx).settings.show_hidden;
+        let dir = path.to_path_buf();
+        let (tx, rx) = flume::bounded(1);
+        crate::explorer::spawn_thread("bar-folder", move || {
+            let _ = tx.send(BarRow::list(&*fs, &dir, hidden));
+        });
+        let load = cx.spawn(async move |ws, cx| {
+            if let Ok(rows) = rx.recv_async().await {
+                let _ = ws.update(cx, |ws, cx| {
+                    if let Some(menu) = &mut ws.bar_menu {
+                        menu.rows = Some(rows);
+                        cx.notify();
+                    }
+                });
+            }
+        });
+        self.bar_menu = Some(BarMenu {
+            folder: path.to_path_buf(),
+            anchor,
+            panel: Bounds::default(),
+            scroll: ScrollHandle::new(),
+            rows: None,
+            _load: load,
+        });
+        cx.notify();
+    }
+
+    pub(crate) fn bar_menu_contains(&self, pos: gpui::Point<Pixels>) -> bool {
+        self.bar_menu
+            .as_ref()
+            .is_some_and(|menu| menu.panel.contains(&pos))
+    }
+
+    pub(super) fn render_bar_menu(
+        &mut self,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> Option<AnyElement> {
+        let menu = self.bar_menu.as_mut()?;
+        menu.layout(window);
+        let pos = window.mouse_position();
+        if !cx.has_active_drag() || !Self::bar_enabled(cx) || !menu.keeps_open(pos) {
+            self.bar_menu = None;
+            return None;
+        }
+        let menu = self.bar_menu.as_ref()?;
+        let panel = div()
+            .id("bar-menu")
+            .debug_selector(|| "bar-menu".to_owned())
+            .role(gpui::Role::Menu)
+            .occlude()
+            .flex()
+            .flex_col()
+            .w(menu.panel.size.width)
+            .h(menu.panel.size.height)
+            .py(theme::s_4())
+            .rounded(theme::r_12())
+            .bg(theme::overlay())
+            .shadow(theme::elev_menu())
+            .child(menu.content(self, window, cx))
+            .children(crate::explorer::edge_scroller(
+                menu.scroll.clone(),
+                crate::explorer::ScrollAxis::Vertical,
+                cx,
+            ));
+        Some(
+            gpui::deferred(gpui::anchored().position(menu.panel.origin).child(panel))
+                .with_priority(2)
+                .into_any_element(),
+        )
     }
 }

@@ -3,7 +3,7 @@
 <h1 align="center">Arke</h1>
 
 > **Favorites bar fork** · [收藏栏操作说明](README.zh-CN.md#收藏栏版)
-> This fork places a horizontal favorites bar directly above the tabs by default. The address row stays inside each pane. Drop files or folders on empty space to bookmark them, on a folder to transfer them, or on a program to open them. Drag bookmarks to reorder and right-click to rename or remove. Disable the favorites bar in Settings to restore the sidebar section. The upstream release links below point to the original build.
+> This fork places a horizontal favorites bar directly above the tabs by default. The address row stays inside each pane. Drop files or folders on empty space to bookmark them or on a program to open them. Dropping onto a folder moves files by default, even across drives. Hold Ctrl to copy. Hover over a folder for 0.8 seconds and keep dragging to drop onto a program or subfolder inside it. Drag bookmarks to reorder and right-click to rename or remove. Disable the favorites bar in Settings to restore the sidebar section. The upstream release links below point to the original build.
 
 
 <p align="center"><b>A file explorer for Windows that never freezes.</b><br>

@@ -824,8 +824,8 @@ const DROPS: &[(&str, usize, usize, &str)] = &[
     (
         "workspace/favorites_bar.rs",
         2,
-        4,
-        "reorder bookmarks, add files and folders, or drop onto a bookmark",
+        5,
+        "reorder or add bookmarks, drop onto a bookmark or into its folder menu",
     ),
     (
         "workspace/menu_editor.rs",

@@ -473,6 +473,7 @@ pub(crate) struct Workspace {
     tab_drag: tabdrag::TabDrag,
     /// Horizontal overflow of the favorites, separate from the tabs.
     bar_scroll: gpui::ScrollHandle,
+    bar_menu: Option<favorites_bar::BarMenu>,
     /// Where the tabs were drawn last, for a tab dropped here from another window.
     tab_layout: Rc<std::cell::RefCell<tabmove::TabLayoutCache>>,
     /// Tabs on top: the strip's scroll and hover (`tabstrip.rs` keeps it).
@@ -735,6 +736,7 @@ impl Workspace {
             tab_ghost: None,
             tab_drag: tabdrag::TabDrag::default(),
             bar_scroll: gpui::ScrollHandle::new(),
+            bar_menu: None,
             tab_layout: Rc::default(),
             strip: tabstrip::Strip::default(),
             edit: None,

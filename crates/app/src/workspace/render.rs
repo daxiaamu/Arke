@@ -92,6 +92,7 @@ impl Render for Workspace {
         let props = self.sidebar_props(cx);
         self.sidebar.update(cx, |s, cx| s.set_props(props, cx));
         self.begin_layout_frame(cx);
+        let bar_menu = self.render_bar_menu(window, cx);
         let body = self.render_body(start_clock, window, cx);
         // The layout editor, while it is open, over the window as it is drawn (`edit_layout.rs`);
         // nothing of it is built otherwise.
@@ -273,6 +274,7 @@ impl Render for Workspace {
                 crate::explorer::keys_changed_mid_drag(window, cx);
             })
             .child(body)
+            .children(bar_menu)
             .child(Self::watch_pointer_exit(cx))
             .children(self.render_split_drop_zone(cx))
             // Horizontal tabs: the pin zone floats under the start of the strip, where the pinned

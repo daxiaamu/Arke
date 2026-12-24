@@ -22,6 +22,7 @@
 //! - No key: a move on the same volume, a copy to another volume, to or from a server, a phone or
 //!   an archive ([`Payload::volume`], [`Dest::volume`]: a server's or a phone's volume is its
 //!   origin and an archive's the archive, so a move within one stays a move).
+//! - A drive or share folder on the favorites bar defaults to moving disk files across volumes.
 //! - Ctrl copies, Shift moves, Ctrl+Shift makes shortcuts. Shortcuts can only be made in folders
 //!   Windows' shell has ([`DestKind::Local`], [`DestKind::Unc`]); on a server, on a phone or in an
 //!   archive Ctrl+Shift copies.
@@ -180,6 +181,7 @@
 //! - A sidebar tree row whose folder has subfolders expands ([`SpringAction::Expand`]), as File
 //!   Explorer's navigation pane does: the subfolders are right there to drop on, and the list
 //!   doesn't change under the user.
+//! - A favorites bar folder lists its programs and folders in place ([`SpringAction::BarMenu`]).
 //! - Other places that show a folder open it in the tab ([`SpringAction::Open`]): a tree row
 //!   without subfolders, a favorite, a path bar segment (not the last one, which is open already),
 //!   a rail icon, a Home card.
@@ -376,6 +378,8 @@ pub(crate) enum Role {
     Tree { children: bool },
     /// A favorite: a tile or a pinned row.
     Favorite,
+    /// A folder on the horizontal favorites bar.
+    BarFolder,
     /// A zip among the favorites, on its row or on the rail: drops go into it as on its icon in a
     /// list. It doesn't open under a drag, since a click may hand it to a program.
     FavoriteZip,
@@ -665,6 +669,8 @@ impl Label {
 pub(crate) enum SpringAction {
     /// Opens the folder in the tab.
     Open,
+    /// Lists the programs and folders under a bar bookmark without navigating.
+    BarMenu,
     /// Expands the tree row.
     Expand,
     /// Brings the tab forward.
@@ -925,7 +931,15 @@ fn plain_transfer(input: &DropInput<'_>, dest: Dest<'_>) -> Transfer {
         Source::Files | Source::Recycled | Source::Favorite | Source::Tab { .. } => false,
     };
     let same_volume = input.payload.volume.is_some() && input.payload.volume == dest.volume;
-    if copies || input.drag_default == DragDefault::Copy || !same_volume {
+    // A plain drop onto a bar folder means move, even between drives. Explicit copy
+    // preferences, held files and source restrictions still win.
+    let bar_move = input.target == Target::Folder(Role::BarFolder)
+        && dest.kind.in_shell()
+        && input
+            .payload
+            .volume
+            .is_some_and(|v| v.ends_with(':') || v.starts_with(r"\\"));
+    if copies || input.drag_default == DragDefault::Copy || !(same_volume || bar_move) {
         Transfer::Copy
     } else {
         Transfer::Move
@@ -952,6 +966,7 @@ fn folder_spring(role: Role) -> Option<Spring> {
         | Role::FavoriteZip
         | Role::Crumb { current: true }
         | Role::Tab { active: true } => return None,
+        Role::BarFolder => SpringAction::BarMenu,
         Role::Tree { children: true } => SpringAction::Expand,
         Role::Tree { children: false }
         | Role::Crumb { current: false }
@@ -1441,6 +1456,26 @@ mod tests {
                 "no key, other volume: copy",
                 drag(Files, ROW).to(DestKind::Local, "d:"),
                 takes(COPY, INTO, COPY_TO),
+            ),
+            (
+                "bar bookmark: move between drives",
+                drag(Files, folder(Role::BarFolder)).to(DestKind::Local, "d:"),
+                takes(MOVE, INTO, MOVE_TO).springs(SpringAction::BarMenu),
+            ),
+            (
+                "bar bookmark: keep copying out of an archive",
+                drag(Files, folder(Role::BarFolder)).on(Some("c:/pack.zip")),
+                takes(COPY, INTO, COPY_TO).springs(SpringAction::BarMenu),
+            ),
+            (
+                "bar bookmark: external Ctrl drop copies",
+                drag(External, folder(Role::BarFolder)).ctrl(),
+                takes(COPY, INTO, COPY_TO).springs(SpringAction::BarMenu),
+            ),
+            (
+                "bar bookmark: respect the copy preference",
+                drag(Files, folder(Role::BarFolder)).copy_default(),
+                takes(COPY, INTO, COPY_TO).springs(SpringAction::BarMenu),
             ),
             (
                 "no key, items on several volumes: copy",
@@ -2591,6 +2626,7 @@ mod tests {
             Role::Tree { children: true },
             Role::Tree { children: false },
             Role::Favorite,
+            Role::BarFolder,
             Role::FavoriteZip,
             Role::Rail,
             Role::Tab { active: false },

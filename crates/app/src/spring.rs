@@ -29,6 +29,7 @@ pub(crate) use crate::explorer::drop_policy::SPRING_DELAY;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Action {
     Open(PathBuf),
+    BarMenu(PathBuf, gpui::Bounds<gpui::Pixels>),
     /// Expands the sidebar's tree row of this folder (`true`: the one under a favorite).
     Expand(PathBuf, bool),
     /// Brings the tab with this id forward.
@@ -115,6 +116,7 @@ struct SpringState {
 impl SpringState {
     fn left_something(&self) -> bool {
         self.pending.is_some()
+            || self.cooldown.is_some()
             || self.origin.is_some()
             || !self.expanded.is_empty()
             || self.front.is_some()
@@ -222,6 +224,11 @@ fn fire(
                 }
             }
         }
+        Action::BarMenu(path, anchor) => {
+            if let Some(ws) = target.workspace() {
+                ws.update(cx, |ws, cx| ws.open_bar_menu(path, *anchor, cx));
+            }
+        }
         Action::Activate(id) => {
             if let Some(ws) = target.workspace() {
                 let was = ws.update(cx, |ws, cx| ws.spring_activate(*id, window, cx));
@@ -257,7 +264,7 @@ fn fire(
                 Action::Open(path) => e.navigate(path.clone(), arke_core::NavKind::New, cx),
                 Action::Back => e.go_back(&crate::explorer::GoBack, window, cx),
                 Action::Levels(levels) => e.open_levels_for_drag(levels.clone(), window, cx),
-                Action::Expand(..) | Action::Activate(_) => {}
+                Action::Expand(..) | Action::Activate(_) | Action::BarMenu(..) => {}
             });
         }
     }
