@@ -1,8 +1,12 @@
-<p align="center"><img src="crates/app/assets/brand/arke.svg" width="96" alt="Arke logo"></p>
+<p align="center"><img src="crates/app/assets/brand/arke.svg" width="96" alt="Mulan logo"></p>
 
-<h1 align="center">Arke</h1>
+<h1 align="center">木栏 · Mulan</h1>
 
-> **Favorites bar fork** · [收藏栏操作说明](README.zh-CN.md#收藏栏版)
+[Download Mulan for Windows x64](https://github.com/daxiaamu/Arke/releases/latest) · [Report an issue](https://github.com/daxiaamu/Arke/issues)
+
+Mulan is an independent modification of [Arke](https://github.com/Koimsurai/Arke) maintained by daxiaamu. Modified on 2026-12-25. It uses its own Windows identity, installer and signed updates. The old favorites build's settings are copied once. Startup and folder associations remain with the previous application until you switch them. The executable and update filenames retain the `arke` prefix for compatibility.
+
+> **Mulan favorites bar** · [收藏栏操作说明](README.zh-CN.md#收藏栏版)
 > This fork places a horizontal favorites bar directly above the tabs by default. The address row stays inside each pane. Drop files or folders on empty space to bookmark them or on a program to open them. Dropping onto a folder moves files by default, even across drives. Hold Ctrl to copy. Hover over a folder for 0.8 seconds and keep dragging to drop onto a program or subfolder inside it. Drag bookmarks to reorder and right-click to rename or remove. Disable the favorites bar in Settings to restore the sidebar section. The upstream release links below point to the original build.
 
 

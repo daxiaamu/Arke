@@ -130,7 +130,7 @@ impl Explorer {
                 .place_name(p)
                 .unwrap_or_else(|| tab_title_for(p))
                 .into(),
-            None => "Arke".into(),
+            None => arke_core::PRODUCT_NAME.into(),
         }
     }
 

@@ -106,6 +106,8 @@ mod finish_first;
 mod folder_icon;
 mod folder_views;
 mod follow_settings;
+#[cfg(windows)]
+mod fork_profile;
 mod frame_probe;
 mod fresh_redraw;
 mod global_hotkey;
@@ -389,6 +391,15 @@ fn app_main(mut args: Args) {
         && platform::sys::shift_down();
     // Launched by the old version (auto-update): wait for it to exit before taking over residency.
     update::wait_for_previous(&text_args());
+    #[cfg(windows)]
+    if args.bench.is_none()
+        && !paths::is_portable()
+        && !cfg!(test)
+        && let Some(root) = paths::roaming_root()
+        && let Err(err) = fork_profile::import(&root)
+    {
+        log::warn!("Mulan profile import: {err}");
+    }
     let started_at = Instant::now();
     // A launch in the background opens no window; any it opens later is no cold start.
     if !args.background {

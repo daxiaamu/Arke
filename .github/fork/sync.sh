@@ -14,9 +14,11 @@ if [[ $tag == "$previous" ]]; then
 else
   [[ $(printf '%s\n' "$previous" "$tag" | sort -V | tail -1) == "$tag" ]]
   git merge-base --is-ancestor "$base" "$next"
-  # Never import workflows, automation credentials or our release policy from upstream.
+  # Keep the fork's automation, branding and generated icons across upstream releases.
   git diff --binary --full-index --no-renames "$base" "$next" -- . \
-    ':(exclude).github/workflows/**' ':(exclude).github/fork/**' > "$RUNNER_TEMP/changes.patch"
+    ':(exclude).github/workflows/**' ':(exclude).github/fork/**' \
+    ':(exclude)crates/app/assets/brand/arke*' ':(exclude)installer/wizard-*.bmp' \
+    ':(exclude)packaging/linux/icons/arke-*.png' > "$RUNNER_TEMP/changes.patch"
   if [[ -s "$RUNNER_TEMP/changes.patch" ]]; then
     git apply --index --3way "$RUNNER_TEMP/changes.patch" || {
       git diff --name-only --diff-filter=U
@@ -29,6 +31,9 @@ else
     commit -m "Sync Arke stable $tag ($next)"
 fi
 grep -Fxq 'repo = "daxiaamu/Arke"' release.toml
+grep -Fxq 'AppName=木栏' installer/arke.iss
+grep -Fxq 'AppId={{5A55CF17-B97C-45BD-B81D-0F05CB6D42E2}' installer/arke.iss
+grep -Fq 'daxiaamu.Mulan' crates/platform/src/windows/app_id.rs
 grep -Fq 'RWQu4e49MWAnUx9fT8mSWjUx2f/crNrI/XWTxA1NveXxPEtm091hnvda' crates/app/src/update_sig.rs
 grep -Fxq "version = \"${tag#v}\"" Cargo.toml
 test -s crates/app/src/workspace/favorites_bar.rs
@@ -40,6 +45,8 @@ if [[ $sha != "$GITHUB_SHA" ]]; then
 fi
 releases=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100")
 revision=1
+# The pre-rename signing rehearsal already used v0.15.0.1. Never reuse a signed version.
+if [[ $tag == v0.15.0 ]]; then revision=2; fi
 while read -r name; do
   [[ $name == "$tag".* ]] || continue
   n=${name##*.}
@@ -49,14 +56,6 @@ done < <(jq -r '.[].tag_name' <<< "$releases")
 # GitHub can return a branch name in target_commitish. Compare the published tag's tree
 # so documentation or workflow-only changes never generate an unnecessary client update.
 if [[ $sha == "$GITHUB_SHA" && $FORCE != true && $revision -gt 1 ]]; then
-  # A draft has no tag yet. Only reuse a complete draft for this exact commit.
-  if [[ ${DRAFT:-} == true ]] && jq -e --arg sha "$sha" --arg prefix "$tag." '
-    any(.[]; .draft and .target_commitish == $sha and (.tag_name | startswith($prefix))
-        and (.assets | length) == 10 and all(.assets[]; .state == "uploaded" and .size > 0))
-  ' <<< "$releases" >/dev/null; then
-    echo "Signed draft already prepared for $sha"
-    exit 0
-  fi
   released=$(jq -r --arg prefix "$tag." \
     '.[] | select(.draft == false) | .tag_name | select(startswith($prefix))' <<< "$releases" | sort -V | tail -1)
   if [[ -n $released && $released =~ ^v[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then

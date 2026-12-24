@@ -159,6 +159,12 @@ mod tests {
                 } else {
                     text
                 };
+                let brand = if locale.starts_with("zh") {
+                    arke_core::PRODUCT_NAME
+                } else {
+                    "Mulan"
+                };
+                let expected = expected.replace("Arke", brand);
                 assert_eq!(
                     Packed.translate(&locale, key).as_deref(),
                     Some(expected.as_str()),

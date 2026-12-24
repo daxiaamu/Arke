@@ -89,7 +89,7 @@ pub fn owners_of_host_passwords(places: &[RemoteUrl]) -> Vec<&RemoteUrl> {
 }
 
 /// Prefix of every target name Arke writes (`Arke:...`).
-pub const TARGET_PREFIX: &str = "Arke:";
+pub const TARGET_PREFIX: &str = "Mulan:";
 
 /// Whether a Credential Manager target name is one of Arke's (case as Windows compares them).
 #[must_use]
@@ -326,7 +326,7 @@ mod tests {
     fn a_password_is_saved_for_its_location() {
         assert_eq!(
             target_name(&url("sftp://bob@NAS.local/home")),
-            "Arke:sftp://bob@nas.local:22"
+            "Mulan:sftp://bob@nas.local:22"
         );
         let names = [
             target_name(&url("sftp://bob@nas.local")),
@@ -342,7 +342,7 @@ mod tests {
         }
         assert_eq!(
             target_name(&url("sftp://bob@[::1]:2222")),
-            "Arke:sftp://bob@[::1]:2222"
+            "Mulan:sftp://bob@[::1]:2222"
         );
     }
 
@@ -362,7 +362,7 @@ mod tests {
             .into_iter()
             .map(target_name)
             .collect();
-        assert_eq!(owners, ["Arke:sftp://bob@solo.local:22"]);
+        assert_eq!(owners, ["Mulan:sftp://bob@solo.local:22"]);
     }
 
     #[cfg(windows)]
@@ -383,9 +383,9 @@ mod tests {
 
     #[test]
     fn only_arke_targets_are_forgotten() {
-        assert!(is_arke_target("Arke:nas.local"));
-        assert!(is_arke_target("arke:files.example.com"));
-        assert!(!is_arke_target("Arke:"));
+        assert!(is_arke_target("Mulan:nas.local"));
+        assert!(is_arke_target("mulan:files.example.com"));
+        assert!(!is_arke_target("Mulan:"));
         assert!(!is_arke_target("Arkey:host"));
         assert!(!is_arke_target("git:https://github.com"));
         assert!(!is_arke_target("Ark"));

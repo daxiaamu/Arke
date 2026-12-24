@@ -190,12 +190,12 @@ fn about_header() -> AnyElement {
                     div()
                         .text_size(theme::fs_20())
                         .font_weight(theme::FW_STRONG)
-                        .child(readable("Arke")),
+                        .child(readable(arke_core::PRODUCT_NAME)),
                 )
                 .child(
                     div()
                         .text_size(theme::fs_13())
-                        .child(readable(t!(TAGLINE).into_owned())),
+                        .child(readable(format!("{} · Based on Arke · 2026-12-25", t!(TAGLINE)))),
                 )
                 .child(
                     div()

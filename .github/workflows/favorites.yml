@@ -34,7 +34,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           FORCE: ${{ inputs.rebuild }}
-          DRAFT: ${{ vars.FAVORITES_DRAFT }}
         run: bash .github/fork/sync.sh
       - if: steps.sync.outputs.sha && steps.sync.outputs.sha != github.sha
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -140,7 +139,11 @@ jobs:
         env:
           MINISIGN_SECRET_KEY: ${{ secrets.FAVORITES_MINISIGN_KEY }}
         run: |
-          echo "Arke 收藏栏版 $VERSION · Windows x64 · [上游 v${VERSION%.*}](https://github.com/Koimsurai/Arke/releases/tag/v${VERSION%.*})" > notes
+          echo "木栏 $VERSION · Windows x64 · 收藏栏位置调整 · 基于 [Arke v${VERSION%.*}](https://github.com/Koimsurai/Arke/releases/tag/v${VERSION%.*})" > notes
+          echo >> notes
+          echo "木栏是 daxiaamu 维护的独立修改版。安装包以 -setup.exe 结尾，文件名沿用 arke- 前缀以兼容旧版更新器。" >> notes
+          echo >> notes
+          echo "木栏安装在 Mulan 目录。首次启动时，若没有木栏配置，会复制旧收藏栏版的设置和会话。旧文件保留。开机启动、文件夹接管、Win+E 和已保存的密码不迁移。请先在旧版关闭系统接管，再在木栏中启用。" >> notes
           echo >> notes
           cat "dist/arke-$VERSION-notes.md" >> notes
           cp notes "dist/arke-$VERSION-notes.md"
@@ -149,7 +152,6 @@ jobs:
       - name: Fast-forward tested source and publish signed files together
         env:
           GH_TOKEN: ${{ github.token }}
-          DRAFT: ${{ vars.FAVORITES_DRAFT }}
         run: |
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
           if [[ "$CANDIDATE" != "$GITHUB_SHA" ]]; then
@@ -159,9 +161,7 @@ jobs:
             gh auth setup-git
             git push origin "$CANDIDATE:refs/heads/main"
           fi
-          visibility=--latest
-          if [[ "$DRAFT" == true ]]; then visibility=--draft; fi
-          gh release create "v$VERSION" --target "$CANDIDATE" "$visibility" \
-            --title "Arke 收藏栏版 $VERSION" --notes-file notes \
+          gh release create "v$VERSION" --target "$CANDIDATE" --latest \
+            --title "木栏 $VERSION" --notes-file notes \
             dist/arke-"$VERSION"*.exe dist/arke-"$VERSION"-notes.md \
             dist/*.sha256 dist/*.minisig dist/THIRD_PARTY_LICENSES.md

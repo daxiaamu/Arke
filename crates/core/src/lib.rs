@@ -187,3 +187,6 @@ pub use typeahead::TypeAhead;
 pub use wide::wide;
 #[cfg(windows)]
 pub use winfs::check as listing_check;
+
+/// Product identity shared by the Windows shell, shortcuts and application UI.
+pub const PRODUCT_NAME: &str = include_str!("../product-name.txt");

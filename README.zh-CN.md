@@ -1,12 +1,16 @@
-<p align="center"><img src="crates/app/assets/brand/arke.svg" width="96" alt="Arke 标志"></p>
+<p align="center"><img src="crates/app/assets/brand/arke.svg" width="96" alt="木栏标志"></p>
 
-<h1 align="center">Arke</h1>
+<h1 align="center">木栏 · Mulan</h1>
+
+木栏是由 daxiaamu 独立维护的 [Arke](https://github.com/Koimsurai/Arke) 修改版。2026-12-25 调整收藏栏位置、标签外观和拖放交互，使用独立图标、安装目录和 Windows 应用标识。[反馈问题](https://github.com/daxiaamu/Arke/issues)
 
 ## 收藏栏版
 
-[下载 Windows x64 收藏栏版](https://github.com/daxiaamu/Arke/releases/latest) · [查看自动构建状态](https://github.com/daxiaamu/Arke/actions/workflows/favorites.yml)
+[下载木栏 Windows x64 版](https://github.com/daxiaamu/Arke/releases/latest) · [查看自动构建状态](https://github.com/daxiaamu/Arke/actions/workflows/favorites.yml)
 
 安装版请选择文件名以 `-setup.exe` 结尾的安装包。收藏栏版从 `daxiaamu/Arke` 接收签名更新，版本号最后一段是本分支的修订号。每 6 小时检查一次上游稳定版。合并冲突或构建、测试失败时暂停发布，现有安装可以继续使用。安装到 Program Files 的版本更新时可能请求 Windows 管理员授权。
+
+首次启动时，若 %APPDATA%\Mulan 尚不存在，木栏会从旧收藏栏版复制设置、收藏、工作区、会话、文件夹视图、标签、暂存架和搜索历史。旧配置保持原样。便携模式使用独立数据，不导入配置。密码、系统接管记录和开机启动项不迁移。要让木栏接管文件夹、Win+E 或开机启动，请先在旧版关闭相应选项，再在木栏中打开。安装目录为 Mulan，程序和更新文件名保留 arke 前缀，兼容旧版更新器。
 
 这个分支把收藏栏放在横向标签栏上方。地址栏保留在标签下方，分栏时每个窗格仍有自己的地址栏。保留原有收藏、显示名称及手动选择的标签布局。在「设置 → 侧边栏和主页」中关闭「收藏栏」可恢复侧边栏收藏。下方原项目的下载链接指向上游版本。
 

@@ -127,7 +127,13 @@ fn pack_interface_texts(manifest: &Path) {
         let mut texts = keys
             .iter()
             .map(|key| texts.get(*key).map_or("\u{1}", String::as_str));
-        pack(&name, &joined(&mut texts));
+        // Apply the fork's display name without diverging from upstream translations.
+        let brand = if language.starts_with("zh") {
+            include_str!("../core/product-name.txt")
+        } else {
+            "Mulan"
+        };
+        pack(&name, &joined(&mut texts).replace("Arke", brand));
         let _ = writeln!(
             code,
             "    ({language:?}, include_bytes!(concat!(env!(\"OUT_DIR\"), \"/{name}\")) as &[u8]),"
