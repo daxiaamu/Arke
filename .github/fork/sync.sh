@@ -49,6 +49,14 @@ done < <(jq -r '.[].tag_name' <<< "$releases")
 # GitHub can return a branch name in target_commitish. Compare the published tag's tree
 # so documentation or workflow-only changes never generate an unnecessary client update.
 if [[ $sha == "$GITHUB_SHA" && $FORCE != true && $revision -gt 1 ]]; then
+  # A draft has no tag yet. Only reuse a complete draft for this exact commit.
+  if [[ ${DRAFT:-} == true ]] && jq -e --arg sha "$sha" --arg prefix "$tag." '
+    any(.[]; .draft and .target_commitish == $sha and (.tag_name | startswith($prefix))
+        and (.assets | length) == 10 and all(.assets[]; .state == "uploaded" and .size > 0))
+  ' <<< "$releases" >/dev/null; then
+    echo "Signed draft already prepared for $sha"
+    exit 0
+  fi
   released=$(jq -r --arg prefix "$tag." \
     '.[] | select(.draft == false) | .tag_name | select(startswith($prefix))' <<< "$releases" | sort -V | tail -1)
   if [[ -n $released && $released =~ ^v[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then

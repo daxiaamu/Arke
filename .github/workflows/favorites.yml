@@ -34,6 +34,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           FORCE: ${{ inputs.rebuild }}
+          DRAFT: ${{ vars.FAVORITES_DRAFT }}
         run: bash .github/fork/sync.sh
       - if: steps.sync.outputs.sha && steps.sync.outputs.sha != github.sha
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -148,6 +149,7 @@ jobs:
       - name: Fast-forward tested source and publish signed files together
         env:
           GH_TOKEN: ${{ github.token }}
+          DRAFT: ${{ vars.FAVORITES_DRAFT }}
         run: |
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
           if [[ "$CANDIDATE" != "$GITHUB_SHA" ]]; then
@@ -157,7 +159,9 @@ jobs:
             gh auth setup-git
             git push origin "$CANDIDATE:refs/heads/main"
           fi
-          gh release create "v$VERSION" --target "$CANDIDATE" --latest \
+          visibility=--latest
+          if [[ "$DRAFT" == true ]]; then visibility=--draft; fi
+          gh release create "v$VERSION" --target "$CANDIDATE" "$visibility" \
             --title "Arke 收藏栏版 $VERSION" --notes-file notes \
             dist/arke-"$VERSION"*.exe dist/arke-"$VERSION"-notes.md \
             dist/*.sha256 dist/*.minisig dist/THIRD_PARTY_LICENSES.md
