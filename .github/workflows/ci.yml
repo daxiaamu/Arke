@@ -1,11 +1,9 @@
 name: ci
 
 on:
-  push:
-    branches: [main]
+  # Favorites stable already tests main and checks upstream on its own schedule.
+  # Keep the upstream checks available for pull requests and manual diagnostics.
   pull_request:
-  schedule:
-    - cron: "0 19 * * *" # nightly run catches new advisories and records coverage
   workflow_dispatch:
 
 permissions:

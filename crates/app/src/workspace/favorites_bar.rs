@@ -144,7 +144,11 @@ impl Workspace {
                 })
                 .detach();
             }
-            Added::Favorites { .. } | Added::Shelf(_) => {}
+            Added::Favorites { .. }
+            | Added::Shelf(_)
+            | Added::Tagged(_)
+            | Added::Icon(_)
+            | Added::Beside(_) => {}
         }
     }
 
