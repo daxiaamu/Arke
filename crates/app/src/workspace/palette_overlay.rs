@@ -20,40 +20,14 @@ use crate::palette::{Candidate, Command, LocationPalette, PaletteEvent, Source, 
 
 use crate::settings::{NewTabAction, SettingsStore};
 
-/// What every "+" and "New tab" button and menu row says (tooltip and screen readers alike), and
-/// the command whose key does what clicking it does, for the shortcut beside the name. They run
-/// [`OpenPalette`], which follows "When you open a new tab", so both follow that setting: the
-/// "New tab" command only opens on the current folder, and its key is shown only while that is
-/// what a click does too (#2397).
+/// The shortcut and the "+" button both dispatch OpenPalette, in every layout.
 pub(super) fn new_tab_button_hint(cx: &App) -> (SharedString, &'static str) {
-    let (action, has_folder) = SettingsStore::try_global(cx).map_or_default(|store| {
-        let settings = &store.read(cx).settings;
-        (settings.new_tab, settings.new_tab_folder.is_some())
-    });
-    let (name, command) = hint_ids(action, has_folder, || {
-        crate::commands::key_now("new_tab", cx).is_some()
-    });
-    (t!(name).into_owned().into(), command)
+    (new_tab_label(cx).into(), "new_tab")
 }
 
-/// The name of what the New tab buttons and Ctrl+T do.
-pub(crate) fn new_tab_label(cx: &App) -> String {
-    new_tab_button_hint(cx).0.to_string()
-}
-
-/// [`new_tab_button_hint`] as the text's id and the command's.
-fn hint_ids(
-    action: NewTabAction,
-    has_folder: bool,
-    new_tab_has_key: impl FnOnce() -> bool,
-) -> (&'static str, &'static str) {
-    match (action, has_folder) {
-        (NewTabAction::GoToFolder, _) | (NewTabAction::Folder, false) => {
-            ("cmd.go_to_folder", "go_to_folder")
-        }
-        (NewTabAction::CurrentFolder, _) if new_tab_has_key() => ("sidebar.new_tab", "new_tab"),
-        _ => ("sidebar.new_tab", "go_to_folder"),
-    }
+/// Keep the shortcut name distinct from the fixed folder box and "New tab here".
+pub(crate) fn new_tab_label(_: &App) -> String {
+    t!("cmd.new_tab").into_owned()
 }
 
 impl Workspace {
@@ -78,6 +52,16 @@ impl Workspace {
             (NewTabAction::Home, _) => self.open_home_tab(window, cx),
             (NewTabAction::CurrentFolder, _) => self.new_tab(&NewTab, window, cx),
         }
+    }
+
+    /// Direct shortcut to the folder box, independent of Ctrl+T and the "+" button.
+    pub(super) fn open_folder_box(
+        &mut self,
+        _: &super::OpenFolderBox,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.show_palette(false, window, cx);
     }
 
     /// Ctrl+Shift+P: the box for commands, or the open one switched to commands.
@@ -340,23 +324,16 @@ impl Workspace {
 
 #[cfg(test)]
 mod hint_tests {
-    use super::{NewTabAction, hint_ids};
+    use super::*;
+    use gpui::Action as _;
 
-    /// #2397: the key shown is one that does what the click does.
-    #[test]
-    fn the_key_beside_the_plus_does_what_it_does() {
-        let of = |action, folder, key| hint_ids(action, folder, || key);
-        let go_to = ("cmd.go_to_folder", "go_to_folder");
-        let new_tab = ("sidebar.new_tab", "go_to_folder");
-        // "New tab" opens on the current folder: it is not what these clicks do.
-        assert_eq!(of(NewTabAction::GoToFolder, false, true), go_to);
-        assert_eq!(of(NewTabAction::Folder, false, true), go_to);
-        assert_eq!(of(NewTabAction::Folder, true, true), new_tab);
-        assert_eq!(of(NewTabAction::Home, false, true), new_tab);
-        assert_eq!(
-            of(NewTabAction::CurrentFolder, false, true),
-            ("sidebar.new_tab", "new_tab")
-        );
-        assert_eq!(of(NewTabAction::CurrentFolder, false, false), new_tab);
+    #[gpui::test]
+    fn the_key_beside_the_plus_does_what_it_does(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| {
+            let (_, id) = new_tab_button_hint(cx);
+            let command = crate::commands::find(id).expect("the button's command");
+            assert_eq!(command.action().name(), OpenPalette.name());
+            assert_eq!(command.default_keys(), ["ctrl-t"]);
+        });
     }
 }

@@ -203,7 +203,7 @@ fn ctrl_shift_p_searches_commands_and_enter_runs_one(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(
         labels(&ws, cx).first(),
-        Some(&t!("cmd.new_tab").into_owned())
+        Some(&t!("cmd.new_tab_here").into_owned())
     );
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
@@ -632,16 +632,17 @@ fn ctrl_t_is_named_as_the_plus_button(cx: &mut TestAppContext) {
         cx.update(|_, cx| command.label(cx))
     };
     for (action, name) in [
-        (NewTabAction::GoToFolder, t!("cmd.go_to_folder")),
+        (NewTabAction::GoToFolder, t!("sidebar.new_tab")),
         (NewTabAction::Home, t!("sidebar.new_tab")),
         (NewTabAction::CurrentFolder, t!("sidebar.new_tab")),
     ] {
         cx.update(|_, cx| {
             SettingsStore::global(cx).update(cx, |s, cx| s.update(|st| st.new_tab = action, cx));
         });
-        assert_eq!(label("go_to_folder", cx), name, "{action:?}");
+        assert_eq!(label("new_tab", cx), name, "{action:?}");
         assert_eq!(cx.update(|_, cx| crate::workspace::new_tab_label(cx)), name);
-        assert_ne!(label("new_tab", cx), name, "{action:?}");
+        assert_ne!(label("new_tab_here", cx), name, "{action:?}");
+        assert_ne!(label("go_to_folder", cx), name, "{action:?}");
         cx.simulate_keystrokes("ctrl-shift-p");
         cx.simulate_input(&name);
         cx.run_until_parked();
@@ -790,7 +791,7 @@ fn a_key_another_command_has_can_be_swapped(cx: &mut TestAppContext) {
     assert_eq!(recording(cx), None);
     assert!(shortcuts(cx).is_empty());
 
-    // Swap: Go up takes Ctrl+T and "Go to folder" takes Alt+Up.
+    // Swap: Go up takes Ctrl+T and "New tab" takes Alt+Up.
     click(cx, "shortcut-key-go_up");
     cx.simulate_keystrokes("ctrl-t");
     cx.run_until_parked();
@@ -800,7 +801,7 @@ fn a_key_another_command_has_can_be_swapped(cx: &mut TestAppContext) {
         shortcuts(cx),
         Overrides::from([
             ("go_up".to_owned(), vec!["ctrl-t".to_owned()]),
-            ("go_to_folder".to_owned(), vec!["alt-up".to_owned()]),
+            ("new_tab".to_owned(), vec!["alt-up".to_owned()]),
         ])
     );
 
@@ -944,7 +945,7 @@ fn only_changes_are_stored_and_a_default_is_not_a_change() {
     // A swap changes both commands; swapping back leaves nothing.
     crate::commands::assign(&mut overrides, "go_up", Some(0), "ctrl-t", true);
     assert_eq!(overrides["go_up"], ["ctrl-t"]);
-    assert_eq!(overrides["go_to_folder"], ["alt-up"]);
+    assert_eq!(overrides["new_tab"], ["alt-up"]);
     crate::commands::assign(&mut overrides, "go_up", Some(0), "alt-up", true);
     assert!(overrides.is_empty(), "{overrides:?}");
 
@@ -962,7 +963,7 @@ fn a_command_has_several_keys() {
     assign(&mut overrides, "go_up", None, "ctrl-shift-u", false);
     assign(&mut overrides, "go_up", None, "ctrl-t", true);
     assert_eq!(overrides["go_up"], ["alt-up", "ctrl-shift-u", "ctrl-t"]);
-    assert!(overrides["go_to_folder"].is_empty(), "nothing to give back");
+    assert!(overrides["new_tab"].is_empty(), "nothing to give back");
 
     assign(&mut overrides, "go_up", Some(1), "f8", false);
     assert_eq!(overrides["go_up"], ["alt-up", "f8", "ctrl-t"]);
@@ -1058,7 +1059,7 @@ fn keys_are_added_changed_and_removed_one_by_one(cx: &mut TestAppContext) {
             "ctrl-t".to_owned()
         ])
     );
-    assert_eq!(shortcuts(cx)["go_to_folder"], Vec::<String>::new());
+    assert_eq!(shortcuts(cx)["new_tab"], Vec::<String>::new());
 
     click(cx, "shortcut-clear-go_up-2");
     assert_eq!(

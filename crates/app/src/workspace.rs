@@ -123,6 +123,8 @@ actions!(
         /// Ctrl+N: another Arke window, on the folder of this tab.
         NewWindow,
         OpenPalette,
+        /// Always open the folder box, regardless of the configured new-tab action.
+        OpenFolderBox,
         /// Ctrl+Shift+P: the same box, searching commands.
         OpenCommandPalette,
         CloseTab,

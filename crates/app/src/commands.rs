@@ -94,7 +94,7 @@ impl Command {
     /// The name in the current language. Ctrl+T's is that of the "+" button, which does the same:
     /// what it does is chosen in Settings (#2397).
     pub(crate) fn label(&self, cx: &App) -> String {
-        if self.id == "go_to_folder" {
+        if self.id == "new_tab" {
             return crate::workspace::new_tab_label(cx);
         }
         self.plain_label()
@@ -169,12 +169,18 @@ pub(crate) static COMMANDS: &[Command] = &[
         crate::workspace::OpenCommandPalette
     ),
     command!(
-        "go_to_folder",
+        "new_tab",
         WORKSPACE,
         ["ctrl-t"],
         crate::workspace::OpenPalette
     ),
-    command!("new_tab", WORKSPACE, [], crate::workspace::NewTab),
+    command!("new_tab_here", WORKSPACE, [], crate::workspace::NewTab),
+    command!(
+        "go_to_folder",
+        WORKSPACE,
+        [],
+        crate::workspace::OpenFolderBox
+    ),
     command!(
         "duplicate_tab",
         WORKSPACE,
@@ -603,6 +609,7 @@ pub(crate) fn find(id: &str) -> Option<&'static Command> {
 const MOVES_FOCUS: &[&str] = &[
     "command_palette",
     "go_to_folder",
+    "new_tab",
     "open_workspaces",
     "open_settings",
     "edit_layout",

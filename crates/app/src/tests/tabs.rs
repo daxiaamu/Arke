@@ -3484,6 +3484,59 @@ fn the_tab_menu_adds_its_folder_to_the_favorites(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn configured_new_tabs_and_the_folder_box_have_independent_shortcuts(cx: &mut TestAppContext) {
+    use crate::settings::{NewTabAction, StartLocation};
+
+    let fs = FakeFs::new();
+    fs.insert_many(r"C:\a", 1);
+    let (ws, cx) = setup_workspace(cx, fs, r"C:\a");
+    let first = ws.update(cx, |ws, _| ws.active_view().clone());
+    wait_until(cx, &first, "load", loaded(r"C:\a"));
+    change(cx, |s| {
+        s.start_location = StartLocation::HomePage;
+        s.new_tab = NewTabAction::Home;
+        s.shortcuts.insert("refresh".into(), vec!["f5".into()]);
+        s.shortcuts.insert("new_tab".into(), vec!["ctrl-t".into()]);
+        s.shortcuts
+            .insert("go_to_folder".into(), vec!["ctrl-r".into()]);
+    });
+
+    cx.simulate_keystrokes("ctrl-t");
+    cx.run_until_parked();
+    assert_eq!(tab_count(&ws, cx), 2);
+    assert_eq!(shown_page(cx), Some(t!("home.title").into_owned()));
+
+    click_drawn(cx, "new-tab");
+    assert_eq!(tab_count(&ws, cx), 3);
+    assert_eq!(shown_page(cx), Some(t!("home.title").into_owned()));
+
+    cx.dispatch_action(crate::workspace::OpenSettings);
+    cx.run_until_parked();
+    let before = tab_count(&ws, cx);
+    cx.simulate_keystrokes("ctrl-t");
+    cx.run_until_parked();
+    assert_eq!(tab_count(&ws, cx), before + 1);
+    assert_eq!(shown_page(cx), Some(t!("home.title").into_owned()));
+    cx.simulate_keystrokes("ctrl-r");
+    cx.run_until_parked();
+    assert!(ws.update(cx, |ws, _| ws.palette.open.is_some()));
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    change(cx, |s| {
+        s.new_tab = NewTabAction::Folder;
+        s.new_tab_folder = Some(p(r"C:\a"));
+    });
+    cx.simulate_keystrokes("ctrl-t");
+    cx.run_until_parked();
+    let view = ws.update(cx, |ws, _| ws.active_view().clone());
+    wait_until(cx, &view, "chosen folder", loaded(r"C:\a"));
+    assert_eq!(shown_page(cx), None);
+    cx.simulate_keystrokes("ctrl-r");
+    cx.run_until_parked();
+    assert!(ws.update(cx, |ws, _| ws.palette.open.is_some()));
+}
+
+#[gpui::test]
 fn ctrl_t_does_what_settings_say(cx: &mut TestAppContext) {
     use crate::settings::NewTabAction;
     let fs = FakeFs::new();
