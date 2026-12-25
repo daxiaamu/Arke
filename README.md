@@ -2,13 +2,88 @@
 
 <h1 align="center">木栏 · Mulan</h1>
 
-[Download Mulan for Windows x64](https://github.com/daxiaamu/Arke/releases/latest) · [Report an issue](https://github.com/daxiaamu/Arke/issues)
+木栏是由 daxiaamu 独立维护的 [Arke](https://github.com/Koimsurai/Arke) 修改版，主要调整了收藏栏位置、文件拖放和标签页操作。
 
-Mulan is an independent modification of [Arke](https://github.com/Koimsurai/Arke) maintained by daxiaamu. Modified on 2026-12-25. It uses its own Windows identity, installer and signed updates. The old favorites build's settings are copied once. Startup and folder associations remain with the previous application until you switch them. The executable and update filenames retain the `arke` prefix for compatibility.
+[下载木栏 Windows x64 版](https://github.com/daxiaamu/Arke/releases/latest) · [构建状态](https://github.com/daxiaamu/Arke/actions/workflows/favorites.yml) · [反馈问题](https://github.com/daxiaamu/Arke/issues)
 
-> **Mulan favorites bar** · [收藏栏操作说明](README.zh-CN.md#收藏栏版)
-> This fork places a horizontal favorites bar directly above the tabs by default. The address row stays inside each pane. Drop files or folders on empty space to bookmark them or on a program to open them. Dropping onto a folder moves files by default, even across drives. Hold Ctrl to copy. Hover over a folder for 0.8 seconds and keep dragging to drop onto a program or subfolder inside it. Drag bookmarks to reorder and right-click to rename or remove. Disable the favorites bar in Settings to restore the sidebar section. The upstream release links below point to the original build.
+<details>
+<summary>English · Mulan changes and installation</summary>
 
+Mulan is an independent modification of [Arke](https://github.com/Koimsurai/Arke) maintained by daxiaamu. Modified on 2026-12-25. [Download Mulan for Windows x64](https://github.com/daxiaamu/Arke/releases/latest) · [Report an issue](https://github.com/daxiaamu/Arke/issues)
+
+The screenshots compare Arke on the left with Mulan on the right.
+
+- **Favorites bar.** Favorites sit above the tabs by default. The address bar stays in each pane. Switch off the bar in Settings → Sidebar and Home to put favorites back in the sidebar.
+- **Tabs.** The active tab joins the page. Inactive tabs have a fill and an outline open toward the page, in both layouts. Switching tabs no longer slides a highlight across them. Ctrl-clicking an already open favorite reuses its tab without flashing.
+- **New tab.** The customizable `new_tab` shortcut follows the same setting as the + button. Opening the current folder and showing the Go to folder box remain separately bindable.
+- **Bookmarks.** Drag files and folders to empty space to bookmark them. Drag bookmarks to reorder, right-click to rename or remove, and scroll to reach more. Program icons appear on the bar and in the drag preview. Bookmarks follow moves recorded by Mulan, including undo and redo.
+- **Drop targets.** Release over a folder to move files by default, even across drives. Hold Ctrl to copy. Hover for 0.8 seconds to reveal programs and subfolders, then keep dragging to your target. Drop directly on a trusted program to open files with it.
+- **Setup and updates.** Mulan has its own Windows identity, installer, profile and signed updates. The former favorites build's settings are copied once, leaving Windows associations and startup choices alone. Executables keep the `arke` prefix for compatibility. The release workflow checks upstream stable releases every six hours.
+
+</details>
+
+## 木栏与原版对比
+
+左图为 [Arke v0.15.0](https://github.com/Koimsurai/Arke/releases/tag/v0.15.0)，右图为 [木栏 v0.15.0.4](https://github.com/daxiaamu/Arke/releases/tag/v0.15.0.4)。每组实机截图使用相同的演示目录、主题和窗口尺寸，隐藏了与对比无关的磁盘和网络列表。点击图片可查看原图。
+
+### 顶部标签 · 浅色
+
+| 原版 Arke · 收藏在左侧 | 木栏 · 收藏栏在标签上方 |
+| :---: | :---: |
+| [![Arke 顶部标签，收件箱、工具箱、记事本和归档排列在左侧](docs/mulan/arke-top.png)](docs/mulan/arke-top.png) | [![木栏顶部标签，同一组收藏横排在标签上方，旅行计划与文件区连为一体](docs/mulan/mulan-top.png)](docs/mulan/mulan-top.png) |
+
+1. **收藏栏位置**　常用文件夹、文件和程序从左侧移到窗口上方。原版默认使用侧边标签，木栏默认使用顶部标签。已有的布局会保留。地址栏仍在标签下方，分栏时每个窗格各有自己的地址栏。
+2. **标签外观**　顶部标签等高，当前标签通过两侧圆弧与页面相连。其余标签有底色和描边，底部朝页面敞开。切换时去掉了滑动的背景色块。
+3. **程序图标**　木栏把原版侧栏中的程序图标带到了收藏栏和拖动预览中。图中的 `notepad.exe` 显示记事本自己的图标。
+
+### 侧边标签 · 深色
+
+| 原版 Arke · 收藏和标签共用左栏 | 木栏 · 收藏在上，标签在左 |
+| :---: | :---: |
+| [![Arke 深色侧边栏，标签排在收藏下方](docs/mulan/arke-side.png)](docs/mulan/arke-side.png) | [![木栏深色侧边栏，旅行计划标签右侧与文件区相连](docs/mulan/mulan-side.png)](docs/mulan/mulan-side.png) |
+
+4. **侧边标签**　收藏栏仍在文件区上方，左侧给标签留出更多空间。标签右侧贴齐页面，当前标签与页面连通，其余标签靠页面的一侧不画边框。
+5. **切换收藏位置**　在「设置 → 侧边栏与主页」关闭「收藏栏」，即可恢复左侧收藏。两种布局共用收藏项和自定义名称。
+6. **复用已打开的目录**　开启「每个文件夹只开一个标签页」后，按住 Ctrl 点击已经打开的收藏目录，复用对应标签，保持当前页面不变，标签背景也不会闪烁。按 Ctrl+Shift 点击可切换到对应标签。收藏栏和侧边栏都适用。
+
+### 新建标签页 · 自定义快捷键
+
+原版默认的 Ctrl+T 与标签栏的 ＋ 行为一致。下图演示的是**自定义绑定**。两边都将 Ctrl+T 绑定到 `new_tab`，把新标签目标设为「归档」，再从「旅行计划」按一次 Ctrl+T。
+
+| 原版 Arke · 再打开一个「旅行计划」 | 木栏 · 按设置打开「归档」 |
+| :---: | :---: |
+| [![原版自定义快捷键打开了两个旅行计划标签](docs/mulan/arke-key.png)](docs/mulan/arke-key.png) | [![木栏自定义快捷键打开了归档标签](docs/mulan/mulan-key.png)](docs/mulan/mulan-key.png) |
+
+7. **快捷键与 ＋ 一致**　原版的 `new_tab` 固定打开当前文件夹。木栏的「新建标签页」与 ＋ 共用「设置 → 标签页与窗口 → 打开新标签页时」，可选择主页、当前文件夹、指定文件夹或「前往文件夹」。
+8. **独立快捷键**　「在当前文件夹打开新标签页」和「新建标签页：前往文件夹」仍可单独绑定。原有外部程序接口的行为保持不变。
+
+<a id="收藏栏版"></a>
+
+### 收藏栏操作
+
+9. **添加与整理**　点收藏栏左端的 ＋ 收藏当前目录，或把文件和文件夹拖到空白处批量添加，自动跳过重复路径。右键可改显示名称或移除收藏，原文件保持不变。
+10. **排序与滚动**　拖动收藏项到另一项的左半边或右半边即可插到前面或后面，拖到末尾空白处可移到最后。超出可见范围时，用滚轮横向滚动，或拖动时停在栏的边缘。
+11. **打开和移动**　单击收藏目录在当前标签打开，中键在后台打开。单击文档用关联程序打开。在木栏内移动文件或目录时，收藏及已收藏的子项会跟随实际路径，撤销和重做也会同步。外部移动或没有返回路径记录的操作可能需要手动修正。
+
+### 拖放文件和文件夹
+
+原版跨盘拖到收藏目录时默认复制。木栏的收藏栏默认移动。拖着文件到文件夹上时，松手的时机决定了接下来的操作。
+
+| 拖放动作 | 结果 |
+| --- | --- |
+| 拖到收藏目录上直接松手 | **移动到该文件夹。** 按住 Ctrl 复制，按住 Shift 移动。若已设置默认复制或来源只允许复制，直接松手会复制。 |
+| 拖到同一目录上停留约 **0.8 秒** | 展开程序、快捷方式和子文件夹，当前标签不跳转。继续拖到目标程序上松手即可打开文件，也可以拖进子文件夹。 |
+| 拖到程序上，如 `notepad.exe` | 直接用它打开拖入的内容。Windows 支持 `.exe`、`.bat`、`.cmd` 和程序快捷方式 `.lnk`。请只使用可信的程序和脚本。 |
+
+### 安装、迁移与更新
+
+12. **独立安装**　木栏使用独立名称、图标、Windows 应用 ID、安装目录和配置目录。安装时请选择以 `-setup.exe` 结尾的文件。程序和更新文件名保留 `arke` 前缀，兼容旧版更新器。
+13. **一次性迁移**　首次启动时，若 `%APPDATA%\Mulan` 尚不存在，木栏会从旧收藏栏版复制设置、收藏、工作区、会话、文件夹视图、标签、暂存架和搜索历史。保留旧配置，跳过原版 Arke 配置。便携模式不导入配置。密码、系统接管记录和开机启动项不迁移。切换开机启动、打开文件夹和 Win+E 时，请先在旧版关闭相应选项，再在木栏中打开。
+14. **独立更新**　[自动构建流程](.github/workflows/favorites.yml)每 6 小时检查一次上游稳定版，合并后测试、编译并发布签名更新。合并冲突或测试、构建失败时暂停发布。木栏从本仓库更新，版本号最后一段是木栏修订号。安装在 Program Files 下时，更新可能需要管理员授权。
+
+---
+
+**以下为原版 Arke 的项目介绍。** The links below are for upstream Arke. [Download Mulan here](https://github.com/daxiaamu/Arke/releases/latest).
 
 <p align="center"><b>A file explorer for Windows that never freezes.</b><br>
 GPU-rendered, written in Rust, one small exe.</p>
