@@ -291,7 +291,12 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         self.focus_active(window, cx);
-        let action = command.action();
+        // Keep the v1 API's tab commands independent of the shortcut assignments.
+        let action: Box<dyn gpui::Action> = match command.id {
+            "new_tab" => Box::new(super::NewTab),
+            "go_to_folder" => Box::new(super::OpenPalette),
+            _ => command.action(),
+        };
         window.defer(cx, move |window, cx| window.dispatch_action(action, cx));
     }
 
