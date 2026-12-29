@@ -9,10 +9,9 @@ use gpui::{
     AnyElement, App, ClickEvent, Context, MouseButton, MouseDownEvent, MouseUpEvent, Window, div,
     prelude::*, px,
 };
-use rust_i18n::t;
 
 use super::sidebar::SidebarAction;
-use super::tooltips::note_menu_open;
+use super::tooltips::{note_drop, note_menu_open};
 use super::{
     ClearShelf, CompareFolders, DraggedTab, DuplicateTab, GoHome, OpenPalette, OpenSetupGuide,
     OpenTerminal, OpenWorkspaces, SameFolderInOtherPane, SelectDifferences, ShelfCopyHere,
@@ -299,6 +298,9 @@ impl Render for Workspace {
             }))
             // Mouse back/forward act on release, like File Explorer and browsers (#497).
             .capture_any_mouse_up(cx.listener(|this, event: &MouseUpEvent, window, cx| {
+                if event.button == MouseButton::Left && cx.has_active_drag() {
+                    note_drop(window);
+                }
                 let MouseButton::Navigate(direction) = event.button else {
                     return;
                 };
@@ -799,12 +801,35 @@ impl Workspace {
                 crate::explorer::ScrollAxis::Horizontal,
                 cx,
             ))
+            // Maximized, the screen's top edge is the pointer's stop: the tabs reach it, where the
+            // title row's drag area would take the click and start moving the window (#1095).
+            // Under the tabs' own scroll area, or it would keep the wheel from them.
+            .when(in_title && window.is_maximized(), |d| {
+                d.child(
+                    div()
+                        .id("tab-strip-edge")
+                        .debug_selector(|| "tab-strip-edge".to_owned())
+                        .absolute()
+                        .top_0()
+                        .left_0()
+                        .right_0()
+                        .h(tabstrip::top_edge_reach())
+                        .cursor_pointer()
+                        // Under the pointer the drag area behind it isn't asked: not a caption.
+                        .occlude()
+                        .on_click(cx.listener(|this, e: &ClickEvent, window, cx| {
+                            this.click_tab_column(e.position().x, window, cx);
+                        })),
+                )
+            })
             // Too many tabs to fit: they scroll sideways (the wheel scrolls them too) instead of
-            // the last ones being cut off.
+            // the last ones being cut off. As tall as the row, so the wheel also works just above
+            // and below them.
             .child(
                 div()
                     .id("tab-strip-tabs")
                     .debug_selector(|| part.selector("tab-strip-tabs"))
+                    .h_full()
                     .flex()
                     .items_center()
                     .gap(theme::s_4())
@@ -827,26 +852,6 @@ impl Workspace {
             })
             // After the tabs, so it reads their layout of this frame.
             .when(in_title, |d| d.child(self.strip_watch(side, edges)))
-            // Maximized, the screen's top edge is the pointer's stop: the tabs reach it, where the
-            // title row's drag area would take the click and start moving the window (#1095).
-            .when(in_title && window.is_maximized(), |d| {
-                d.child(
-                    div()
-                        .id("tab-strip-edge")
-                        .debug_selector(|| "tab-strip-edge".to_owned())
-                        .absolute()
-                        .top_0()
-                        .left_0()
-                        .right_0()
-                        .h(tabstrip::top_edge_reach())
-                        .cursor_pointer()
-                        // Under the pointer the drag area behind it isn't asked: not a caption.
-                        .occlude()
-                        .on_click(cx.listener(|this, e: &ClickEvent, window, cx| {
-                            this.click_tab_column(e.position().x, window, cx);
-                        })),
-                )
-            })
             .when(!in_title, |d| {
                 d.children(self.strip_row_end(part, edges, cx))
             })

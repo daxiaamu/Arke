@@ -12,7 +12,6 @@ use gpui::{
     AnyElement, App, Bounds, ClickEvent, Context, MouseButton, MouseDownEvent, Pixels,
     ScrollHandle, SharedString, Window, div, prelude::*, px,
 };
-use rust_i18n::t;
 
 use super::{Workspace, tooltip};
 use crate::a11y::A11yExt as _;
